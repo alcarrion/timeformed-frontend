@@ -1,0 +1,63 @@
+package com.pucetec.timeformed.network
+
+import com.pucetec.timeformed.model.dto.MedRequest
+import com.pucetec.timeformed.model.dto.MedResponse
+import com.pucetec.timeformed.model.dto.TreatmentMedRequest
+import com.pucetec.timeformed.model.dto.TreatmentMedResponse
+import com.pucetec.timeformed.model.dto.TreatmentRequest
+import com.pucetec.timeformed.model.dto.TreatmentResponse
+import com.pucetec.timeformed.model.dto.UserRequest
+import com.pucetec.timeformed.model.dto.UserResponse
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+
+interface ApiService {
+
+    @GET("api/timeformed/users")
+    suspend fun getAllUsers(): List<UserResponse>
+
+    @POST("api/timeformed/users")
+    suspend fun registerUser(@Body user: UserRequest): UserResponse
+
+    @GET("api/timeformed/meds")
+    suspend fun getAllMeds(): List<MedResponse>
+
+    @GET("api/timeformed/meds/{id}")
+    suspend fun getMedById(@Path("id") id: Long): MedResponse
+
+    @POST("api/timeformed/meds")
+    suspend fun createMed(@Body request: MedRequest): MedResponse
+
+    @PUT("api/timeformed/meds/{id}")
+    suspend fun updateMed(@Path("id") id: Long, @Body request: MedRequest): MedResponse
+
+    @DELETE("api/timeformed/meds/{id}")
+    suspend fun deleteMed(@Path("id") id: Long)
+
+    @GET("api/timeformed/treatments")
+    suspend fun getAllTreatments(): List<TreatmentResponse>
+
+    @POST("api/timeformed/treatments")
+    suspend fun createTreatment(@Body request: TreatmentRequest): TreatmentResponse
+
+    @PUT("api/timeformed/treatments/{id}")
+    suspend fun updateTreatment(@Path("id") id: Long, @Body request: TreatmentRequest): TreatmentResponse
+
+    @DELETE("api/timeformed/treatments/{id}")
+    suspend fun deleteTreatment(@Path("id") id: Long)
+
+    @GET("api/timeformed/treatmentmeds/treatment/{treatmentId}")
+    suspend fun getTreatmentMedsByTreatmentId(@Path("treatmentId") treatmentId: Long): List<TreatmentMedResponse>
+
+    @POST("api/timeformed/treatmentmeds")
+    suspend fun createTreatmentMed(@Body request: TreatmentMedRequest): TreatmentMedResponse
+
+    @DELETE("api/timeformed/treatmentmeds/{id}")
+    suspend fun deleteTreatmentMed(@Path("id") id: Long)
+
+
+}
