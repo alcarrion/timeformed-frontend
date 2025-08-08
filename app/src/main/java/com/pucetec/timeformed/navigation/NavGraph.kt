@@ -53,13 +53,14 @@ fun NavGraph(
 
         // Nueva pantalla para gestionar medicamentos de un tratamiento específico
         composable("treatmentMeds/{treatmentId}") { backStackEntry ->
-            val treatmentId = backStackEntry.arguments?.getString("treatmentId")?.toLong() ?: 0L
-            TreatmentMedsScreen(
-                navController = navController,
-                treatmentId = treatmentId,
-                viewModel = treatmentMedViewModel,
-                medViewModel = medViewModel
+            val treatmentId = backStackEntry.arguments?.getString("treatmentId")?.toLongOrNull()
+
+            if (treatmentId != null) {
+                TreatmentMedsScreen(
+                    treatmentId = treatmentId,
+                    viewModel = viewModel() // o hiltViewModel() si usas Hilt
             )
         }
+    }
     }
 }
