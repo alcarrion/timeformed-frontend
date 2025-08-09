@@ -1,7 +1,7 @@
 package com.pucetec.timeformed.model.domain
 
 data class Med(
-    val id: Long? = null,
+    val id: Long = 0,
     val name: String,
     val description: String
 )

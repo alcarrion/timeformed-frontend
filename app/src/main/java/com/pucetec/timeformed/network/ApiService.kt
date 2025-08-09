@@ -50,13 +50,15 @@ interface ApiService {
     @DELETE("api/timeformed/treatments/{id}")
     suspend fun deleteTreatment(@Path("id") id: Long)
 
-    @GET("api/timeformed/treatmentmeds/treatment/{treatmentId}")
-    suspend fun getTreatmentMedsByTreatmentId(@Path("treatmentId") treatmentId: Long): List<TreatmentMedResponse>
+    @GET("api/timeformed/treatment-meds/by-treatment/{treatmentId}")
+    suspend fun getTreatmentMedsByTreatmentId(
+        @Path("treatmentId") treatmentId: Long
+    ): List<TreatmentMedResponse>
 
-    @POST("api/timeformed/treatmentmeds")
+    @POST("api/timeformed/treatment-meds")
     suspend fun createTreatmentMed(@Body request: TreatmentMedRequest): TreatmentMedResponse
 
-    @DELETE("api/timeformed/treatmentmeds/{id}")
+    @DELETE("api/timeformed/treatment-meds/{id}")
     suspend fun deleteTreatmentMed(@Path("id") id: Long)
 
 

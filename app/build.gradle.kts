@@ -76,7 +76,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended:1.6.8")
 
     implementation("androidx.compose.foundation:foundation:1.6.4")
-
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 
     // ✅ Testing
     testImplementation(libs.junit)

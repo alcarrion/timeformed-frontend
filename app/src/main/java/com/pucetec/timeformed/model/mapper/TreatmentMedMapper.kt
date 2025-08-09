@@ -13,9 +13,9 @@ fun TreatmentMed.toRequest() = TreatmentMedRequest(
     startHour = startHour
 )
 
-fun TreatmentMedResponse.toDomain() = TreatmentMed(
+fun TreatmentMedResponse.toDomain(treatmentId: Long) = TreatmentMed(
     id = id,
-    treatmentId = med.id, // esto puede variar si el back no devuelve treatment
+    treatmentId = treatmentId,
     medId = med.id,
     medName = med.name,
     dose = dose,
