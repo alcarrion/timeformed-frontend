@@ -9,6 +9,12 @@ class TreatmentRepository {
 
     private val api = ApiClient.apiService
 
+    // 🔵 Trae todos y filtra en el front por usuario
+    suspend fun listByUser(userId: Long): List<Treatment> =
+        api.getAllTreatments()
+            .map { it.toDomain() }
+            .filter { it.userId == userId }
+
     suspend fun getAll(): List<Treatment> =
         api.getAllTreatments().map { it.toDomain() }
 
@@ -16,16 +22,12 @@ class TreatmentRepository {
         api.createTreatment(treatment.toRequest()).toDomain()
 
     suspend fun update(treatment: Treatment): Treatment {
-        if (treatment.id == 0L) {
-            throw IllegalStateException("No se puede actualizar un tratamiento sin ID")
-        }
+        require(treatment.id > 0) { "No se puede actualizar un tratamiento sin ID" }
         return api.updateTreatment(treatment.id, treatment.toRequest()).toDomain()
     }
 
     suspend fun delete(id: Long) {
-        if (id == 0L) {
-            throw IllegalStateException("No se puede eliminar un tratamiento sin ID")
-        }
+        require(id > 0) { "No se puede eliminar un tratamiento sin ID" }
         api.deleteTreatment(id)
     }
 }

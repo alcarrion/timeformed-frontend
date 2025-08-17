@@ -6,15 +6,15 @@ import com.pucetec.timeformed.model.dto.TreatmentResponse
 
 fun Treatment.toRequest(): TreatmentRequest =
     TreatmentRequest(
-        name = this.name,
-        description = this.description,
-        userId = this.userId
+        name = name,
+        description = description,
+        userId = userId
     )
 
 fun TreatmentResponse.toDomain(): Treatment =
     Treatment(
-        id = this.id,
-        name = this.name,
-        description = this.description,
-        userId = this.userId
+        id = id,
+        name = name,
+        description = description,
+        userId = userId
     )

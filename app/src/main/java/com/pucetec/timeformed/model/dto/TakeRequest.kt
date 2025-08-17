@@ -1,0 +1,12 @@
+package com.pucetec.timeformed.model.dto
+
+import com.squareup.moshi.Json
+import com.squareup.moshi.JsonClass
+
+@JsonClass(generateAdapter = true)
+data class TakeRequest(
+    @Json(name = "treatment_med_id") val treatmentMedId: Long,
+    @Json(name = "scheduled_date_time") val scheduledDateTime: String,  // ✅ String
+    @Json(name = "taken_date_time") val takenDateTime: String? = null,  // ✅ String
+    @Json(name = "was_taken") val wasTaken: Boolean
+)

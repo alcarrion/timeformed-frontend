@@ -1,6 +1,5 @@
 package com.pucetec.timeformed.viewmodel
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pucetec.timeformed.model.domain.Med
@@ -10,10 +9,8 @@ import com.pucetec.timeformed.repository.TreatmentMedRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import retrofit2.HttpException
 
 class TreatmentMedViewModel : ViewModel() {
-
     private val treatmentMedRepository = TreatmentMedRepository()
     private val medRepository = MedRepository()
 
@@ -23,27 +20,40 @@ class TreatmentMedViewModel : ViewModel() {
     private val _meds = MutableStateFlow<List<Med>>(emptyList())
     val meds: StateFlow<List<Med>> = _meds
 
-    fun loadByTreatmentId(treatmentId: Long) {
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error
+
+    private val _treatmentId = MutableStateFlow<Long?>(null)
+
+    fun setTreatmentId(treatmentId: Long) {
+        _treatmentId.value = treatmentId
+    }
+
+    fun loadTreatmentMeds(treatmentId: Long) {
         viewModelScope.launch {
+            _isLoading.value = true
+            _error.value = null
             try {
-                val list = treatmentMedRepository.getByTreatmentId(treatmentId)
-                Log.d("TreatmentMedVM", "📥 Tratamiento $treatmentId cargado con ${list.size} meds.")
-                _treatmentMeds.value = list
+                val result = treatmentMedRepository.getByTreatmentId(treatmentId)
+                _treatmentMeds.value = result
             } catch (e: Exception) {
-                Log.e("TreatmentMedVM", "❌ Error al cargar meds por tratamiento: ${e.message}", e)
+                _error.value = e.message ?: "Error cargando medicamentos del tratamiento"
+            } finally {
+                _isLoading.value = false
             }
         }
     }
 
-    fun loadAllMeds() {
+    fun loadMedsByUser(userId: Long) {
         viewModelScope.launch {
             try {
-                val list = medRepository.getAll()
-                Log.d("TreatmentMedVM", "📦 Medicamentos cargados: ${list.size}")
-                list.forEach { Log.d("TreatmentMedVM", "🔹 ${it.id} - ${it.name}") }
-                _meds.value = list
+                val result = medRepository.listByUser(userId)
+                _meds.value = result
             } catch (e: Exception) {
-                Log.e("TreatmentMedVM", "❌ Error al cargar todos los medicamentos: ${e.message}", e)
+                _error.value = e.message ?: "Error cargando medicamentos del usuario"
             }
         }
     }
@@ -55,59 +65,63 @@ class TreatmentMedViewModel : ViewModel() {
         frequencyHours: Int,
         durationDays: Int,
         startHour: String,
-        refreshAfterCreate: Boolean = true, // activa refresco desde server si ya tienes el endpoint
         onSuccess: () -> Unit = {}
     ) {
-        val fixedHour = if (Regex("""^\d{2}:\d{2}$""").matches(startHour)) "$startHour:00" else startHour
-
-        val newItem = TreatmentMed(
-            id = 0L,
-            treatmentId = treatmentId,
-            medId = medId,
-            medName = "",
-            dose = dose,
-            frequencyHours = frequencyHours,
-            durationDays = durationDays,
-            startHour = fixedHour
-        )
-
-        Log.d("TreatmentMedVM", "📝 Creando TM: tId=$treatmentId, medId=$medId, dose=$dose, freq=$frequencyHours, days=$durationDays, hour=$fixedHour")
-
         viewModelScope.launch {
+            _isLoading.value = true
+            _error.value = null
             try {
-                val created = treatmentMedRepository.create(newItem)
-                // optimistic update
-                _treatmentMeds.value = _treatmentMeds.value + created
-                Log.d("TreatmentMedVM", "✅ Creado TM id=${created.id} med=${created.medName}")
-
-                if (refreshAfterCreate) {
-                    try {
-                        val serverList = treatmentMedRepository.getByTreatmentId(treatmentId)
-                        _treatmentMeds.value = serverList
-                        Log.d("TreatmentMedVM", "🔄 Refrescado desde server: ${serverList.size}")
-                    } catch (e: Exception) {
-                        Log.w("TreatmentMedVM", "⚠️ No se pudo refrescar: ${e.message}")
-                    }
-                }
-
+                val treatmentMed = TreatmentMed(
+                    treatmentId = treatmentId,
+                    medId = medId,
+                    dose = dose,
+                    frequencyHours = frequencyHours,
+                    durationDays = durationDays,
+                    startHour = startHour
+                )
+                treatmentMedRepository.create(treatmentMed)
+                loadTreatmentMeds(treatmentId)
                 onSuccess()
-            } catch (e: HttpException) {
-                val body = e.response()?.errorBody()?.string()
-                Log.e("TreatmentMedVM", "❌ HTTP ${e.code()} al crear TM. Body=$body", e)
             } catch (e: Exception) {
-                Log.e("TreatmentMedVM", "❌ Error creando TM: ${e.message}", e)
+                _error.value = e.message ?: "Error creando medicamento del tratamiento"
+            } finally {
+                _isLoading.value = false
             }
         }
     }
 
-    fun delete(id: Long, treatmentId: Long) {
+    fun updateTreatmentMed(treatmentMed: TreatmentMed, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
+            _isLoading.value = true
+            _error.value = null
             try {
-                treatmentMedRepository.delete(id)
-                loadByTreatmentId(treatmentId)
+                treatmentMedRepository.update(treatmentMed)
+                loadTreatmentMeds(treatmentMed.treatmentId)
+                onSuccess()
             } catch (e: Exception) {
-                Log.e("TreatmentMedVM", "❌ Error al eliminar TreatmentMed: ${e.message}", e)
+                _error.value = e.message ?: "Error actualizando medicamento del tratamiento"
+            } finally {
+                _isLoading.value = false
             }
         }
+    }
+
+    fun deleteTreatmentMed(id: Long, treatmentId: Long) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            _error.value = null
+            try {
+                treatmentMedRepository.delete(id)
+                loadTreatmentMeds(treatmentId)
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Error eliminando medicamento del tratamiento"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun clearError() {
+        _error.value = null
     }
 }

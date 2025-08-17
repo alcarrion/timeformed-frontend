@@ -2,6 +2,8 @@ package com.pucetec.timeformed.network
 
 import com.pucetec.timeformed.model.dto.MedRequest
 import com.pucetec.timeformed.model.dto.MedResponse
+import com.pucetec.timeformed.model.dto.TakeRequest
+import com.pucetec.timeformed.model.dto.TakeResponse
 import com.pucetec.timeformed.model.dto.TreatmentMedRequest
 import com.pucetec.timeformed.model.dto.TreatmentMedResponse
 import com.pucetec.timeformed.model.dto.TreatmentRequest
@@ -38,6 +40,9 @@ interface ApiService {
     @DELETE("api/timeformed/meds/{id}")
     suspend fun deleteMed(@Path("id") id: Long)
 
+    @GET("api/timeformed/meds/by-user/{userId}")
+    suspend fun getMedsByUser(@Path("userId") userId: Long): List<MedResponse>
+
     @GET("api/timeformed/treatments")
     suspend fun getAllTreatments(): List<TreatmentResponse>
 
@@ -50,16 +55,30 @@ interface ApiService {
     @DELETE("api/timeformed/treatments/{id}")
     suspend fun deleteTreatment(@Path("id") id: Long)
 
-    @GET("api/timeformed/treatment-meds/by-treatment/{treatmentId}")
-    suspend fun getTreatmentMedsByTreatmentId(
-        @Path("treatmentId") treatmentId: Long
-    ): List<TreatmentMedResponse>
+    // ✅ CAMBIADO: En lugar del endpoint que no existe, usamos el que sí existe
+    @GET("api/timeformed/treatment-meds")
+    suspend fun getAllTreatmentMeds(): List<TreatmentMedResponse>
 
     @POST("api/timeformed/treatment-meds")
     suspend fun createTreatmentMed(@Body request: TreatmentMedRequest): TreatmentMedResponse
 
+    @PUT("api/timeformed/treatment-meds/{id}")
+    suspend fun updateTreatmentMed(
+        @Path("id") id: Long,
+        @Body request: TreatmentMedRequest
+    ): TreatmentMedResponse
+
     @DELETE("api/timeformed/treatment-meds/{id}")
     suspend fun deleteTreatmentMed(@Path("id") id: Long)
 
+    // AGREGAR al final de tu ApiService:
 
+    @GET("api/timeformed/takes/user/{userId}")
+    suspend fun getTakesByUser(@Path("userId") userId: Long): List<TakeResponse>
+
+    @POST("api/timeformed/takes")
+    suspend fun createTake(@Body request: TakeRequest): TakeResponse
+
+    @PUT("api/timeformed/takes/{id}")
+    suspend fun updateTake(@Path("id") id: Long, @Body request: TakeRequest): TakeResponse
 }
