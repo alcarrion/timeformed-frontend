@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.pucetec.timeformed.ui.takes
 
 import androidx.compose.foundation.background
@@ -7,7 +9,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -23,7 +28,6 @@ import com.pucetec.timeformed.model.domain.Take
 import com.pucetec.timeformed.viewmodel.TakeViewModel
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TakesScreen(
     userId: Long,
@@ -141,7 +145,9 @@ fun TakesScreen(
                     ) {
                         if (isLoading) {
                             Box(
-                                modifier = Modifier.fillMaxWidth().padding(32.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(32.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 CircularProgressIndicator(color = brandPrimary)
@@ -228,13 +234,16 @@ private fun TakeCard(
 
             Spacer(modifier = Modifier.width(16.dp))
 
+            // ✅ ARREGLADO: Columna con mejor layout
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Medicamento",
+                    text = "Medicamento ${take.treatmentMedId}",  // ✅ Más específico
                     style = MaterialTheme.typography.titleMedium.copy(
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
-                    )
+                    ),
+                    maxLines = 1,  // ✅ Evitar corte
+                    overflow = TextOverflow.Ellipsis  // ✅ Puntos suspensivos
                 )
                 Text(
                     text = "Programado: ${take.scheduledDateTime.format(timeFormatter)}",
@@ -251,6 +260,7 @@ private fun TakeCard(
                 }
             }
 
+            // Botón o estado
             if (!take.wasTaken) {
                 Button(
                     onClick = onMarkAsTaken,
@@ -258,9 +268,14 @@ private fun TakeCard(
                         containerColor = brandPrimary,
                         contentColor = Color.White
                     ),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.widthIn(min = 120.dp)  // ✅ Ancho mínimo
                 ) {
-                    Text("Marcar tomado", fontSize = 14.sp)
+                    Text(
+                        "Marcar tomado",
+                        fontSize = 14.sp,
+                        maxLines = 1  // ✅ Evitar corte
+                    )
                 }
             } else {
                 Box(

@@ -3,16 +3,22 @@ package com.pucetec.timeformed.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pucetec.timeformed.model.domain.Med
+import com.pucetec.timeformed.model.domain.Take
 import com.pucetec.timeformed.model.domain.TreatmentMed
 import com.pucetec.timeformed.repository.MedRepository
+import com.pucetec.timeformed.repository.TakeRepository
 import com.pucetec.timeformed.repository.TreatmentMedRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 class TreatmentMedViewModel : ViewModel() {
     private val treatmentMedRepository = TreatmentMedRepository()
     private val medRepository = MedRepository()
+    private val takeRepository = TakeRepository()  // ✅ AGREGAR ESTO
 
     private val _treatmentMeds = MutableStateFlow<List<TreatmentMed>>(emptyList())
     val treatmentMeds: StateFlow<List<TreatmentMed>> = _treatmentMeds
@@ -27,6 +33,13 @@ class TreatmentMedViewModel : ViewModel() {
     val error: StateFlow<String?> = _error
 
     private val _treatmentId = MutableStateFlow<Long?>(null)
+
+    // ✅ NUEVO: Estado para mostrar progreso de creación de Takes
+    private val _creatingTakes = MutableStateFlow(false)
+    val creatingTakes: StateFlow<Boolean> = _creatingTakes
+
+    private val _takesCreated = MutableStateFlow<Int>(0)
+    val takesCreated: StateFlow<Int> = _takesCreated
 
     fun setTreatmentId(treatmentId: Long) {
         _treatmentId.value = treatmentId
@@ -70,6 +83,8 @@ class TreatmentMedViewModel : ViewModel() {
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
+            _takesCreated.value = 0
+
             try {
                 val treatmentMed = TreatmentMed(
                     treatmentId = treatmentId,
@@ -79,14 +94,85 @@ class TreatmentMedViewModel : ViewModel() {
                     durationDays = durationDays,
                     startHour = startHour
                 )
-                treatmentMedRepository.create(treatmentMed)
+
+                // 1. Crear TreatmentMed
+                val createdTreatmentMed = treatmentMedRepository.create(treatmentMed)
+
+                // 2. ✅ CREAR TAKES AUTOMÁTICAMENTE
+                createAutomaticTakes(
+                    treatmentMedId = createdTreatmentMed.id,
+                    frequencyHours = frequencyHours,
+                    durationDays = durationDays,
+                    startHour = startHour
+                )
+
                 loadTreatmentMeds(treatmentId)
                 onSuccess()
+
             } catch (e: Exception) {
                 _error.value = e.message ?: "Error creando medicamento del tratamiento"
             } finally {
                 _isLoading.value = false
+                _creatingTakes.value = false
             }
+        }
+    }
+
+    // ✅ NUEVA FUNCIÓN: Crear Takes automáticamente
+    private suspend fun createAutomaticTakes(
+        treatmentMedId: Long,
+        frequencyHours: Int,
+        durationDays: Int,
+        startHour: String
+    ) {
+        _creatingTakes.value = true
+
+        try {
+            // Parsear la hora de inicio (ej: "08:00" → LocalTime)
+            val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+            val startTime = LocalTime.parse(startHour, timeFormatter)
+
+            // Fecha y hora de inicio (hoy a la hora especificada)
+            var currentDateTime = LocalDateTime.now()
+                .withHour(startTime.hour)
+                .withMinute(startTime.minute)
+                .withSecond(0)
+                .withNano(0)
+
+            // Si la hora ya pasó hoy, empezar mañana
+            if (currentDateTime.isBefore(LocalDateTime.now())) {
+                currentDateTime = currentDateTime.plusDays(1)
+            }
+
+            // Calcular total de tomas: (24 horas / frecuencia) * días
+            val takesPerDay = 24 / frequencyHours
+            val totalTakes = takesPerDay * durationDays
+
+            // Crear cada Take
+            repeat(totalTakes) { index ->
+                val take = Take(
+                    treatmentMedId = treatmentMedId,
+                    scheduledDateTime = currentDateTime,
+                    takenDateTime = null,
+                    wasTaken = false
+                )
+
+                takeRepository.create(take)
+
+                // Actualizar progreso
+                _takesCreated.value = index + 1
+
+                // Avanzar a la siguiente toma
+                currentDateTime = currentDateTime.plusHours(frequencyHours.toLong())
+            }
+
+            // TODO: Aquí después programaremos las notificaciones
+            // scheduleNotifications(treatmentMedId, totalTakes)
+
+        } catch (e: Exception) {
+            // Log del error pero no fallar todo el proceso
+            println("Error creando takes automáticas: ${e.message}")
+            _error.value = "Advertencia: Algunas tomas no se pudieron programar automáticamente"
         }
     }
 
