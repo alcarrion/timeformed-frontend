@@ -22,15 +22,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             TimeForMedTheme {
                 val navController = rememberNavController()
-
-                // 🔧 UserViewModel con context para auto-login
-                val userViewModel: UserViewModel = viewModel { UserViewModel(this@MainActivity) }
+                val userViewModel: UserViewModel = viewModel()
 
                 Surface {
                     NavGraph(
                         navController = navController,
                         userViewModel = userViewModel
-                        // 🔧 NO agregamos los parámetros extras por ahora
                     )
                 }
             }

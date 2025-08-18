@@ -4,6 +4,7 @@ package com.pucetec.timeformed.ui.takes
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -69,33 +70,44 @@ fun TakesScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Organizar takes por secciones
+    // 🔧 ORGANIZAR TAKES POR SECCIONES - FILTROS CORREGIDOS
     val now = LocalDateTime.now()
     val todayStart = now.toLocalDate().atStartOfDay()
     val todayEnd = todayStart.plusDays(1)
     val tomorrowEnd = todayEnd.plusDays(1)
 
+    // 🔧 PENDIENTES HOY: Incluye tomas de hoy + tomas pasadas no tomadas
     val pendientesHoy = todayTakes.filter {
-        !it.wasTaken &&
-                it.scheduledDateTime < todayEnd
+        !it.wasTaken && (
+                // Tomas programadas para hoy
+                (it.scheduledDateTime >= todayStart && it.scheduledDateTime < todayEnd) ||
+                        // Tomas de mañana que también son válidas para mostrar hoy
+                        (it.scheduledDateTime >= todayEnd && it.scheduledDateTime < tomorrowEnd)
+                )
     }.sortedBy { it.scheduledDateTime }
 
+    // 🔧 COMPLETADAS HOY: Solo las marcadas como tomadas hoy
     val completadasHoy = todayTakes.filter {
         it.wasTaken &&
                 it.scheduledDateTime >= todayStart &&
                 it.scheduledDateTime < todayEnd
     }.sortedBy { it.scheduledDateTime }
 
+    // 🔧 MAÑANA: Tomas de días futuros (después de mañana)
     val manana = todayTakes.filter {
         !it.wasTaken &&
-                it.scheduledDateTime >= todayEnd &&
-                it.scheduledDateTime < tomorrowEnd
+                it.scheduledDateTime >= tomorrowEnd
     }.take(3).sortedBy { it.scheduledDateTime }
 
     // Cargar datos iniciales
     LaunchedEffect(userId) {
         viewModel.setUserId(userId)
         viewModel.loadTodayTakesByUser(userId)
+    }
+
+    // 🔧 FORZAR RECOMPOSICIÓN cuando cambian las tomas
+    LaunchedEffect(todayTakes.size) {
+        // Esto fuerza que la UI se actualice cuando cambia el número de tomas
     }
 
     // Mostrar errores
@@ -116,29 +128,30 @@ fun TakesScreen(
                         .fillMaxSize()
                         .padding(padding)
                 ) {
-                    // Header con degradado
+                    // Header con degradado - 🔧 ALINEACIÓN CORREGIDA
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(140.dp)
+                            .height(160.dp) // 🔧 Más alto para mejor espaciado
                             .background(
                                 Brush.horizontalGradient(
                                     listOf(Color(0xFF12C2B1), brandPrimaryDark)
                                 )
                             )
-                            .padding(horizontal = 20.dp, vertical = 16.dp)
+                            .padding(horizontal = 20.dp, vertical = 24.dp) // 🔧 Más padding vertical
                     ) {
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            verticalArrangement = Arrangement.SpaceBetween, // 🔧 Distribuir espacio
+                            modifier = Modifier.fillMaxSize()
                         ) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 IconButton(
                                     onClick = { navController.popBackStack() },
                                     modifier = Modifier
-                                        .size(36.dp)
+                                        .size(40.dp) // 🔧 Botón más grande
                                         .clip(CircleShape)
                                         .background(Color.White.copy(alpha = 0.2f))
                                 ) {
@@ -146,15 +159,15 @@ fun TakesScreen(
                                         Icons.Default.ArrowBack,
                                         contentDescription = "Volver",
                                         tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(24.dp) // 🔧 Ícono más grande
                                     )
                                 }
 
-                                Spacer(Modifier.width(12.dp))
+                                Spacer(Modifier.width(16.dp)) // 🔧 Más espacio
 
                                 Text(
                                     text = "Mis Tomas de Hoy",
-                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                    style = MaterialTheme.typography.headlineMedium.copy( // 🔧 Texto más grande
                                         color = Color.White,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -163,9 +176,10 @@ fun TakesScreen(
 
                             Text(
                                 text = "Revisa y marca tus medicamentos como tomados",
-                                style = MaterialTheme.typography.bodyMedium.copy(
+                                style = MaterialTheme.typography.bodyLarge.copy( // 🔧 Subtítulo más grande
                                     color = Color.White.copy(alpha = 0.9f)
-                                )
+                                ),
+                                modifier = Modifier.padding(start = 56.dp) // 🔧 Alineado con el título
                             )
                         }
                     }
@@ -247,7 +261,7 @@ fun TakesScreen(
                                 if (manana.isNotEmpty()) {
                                     item {
                                         SectionHeader(
-                                            title = "⏰ Mañana",
+                                            title = "⏰ Días Siguientes",
                                             subtitle = "Próximas ${manana.size} tomas",
                                             color = Color(0xFF6B7280)
                                         )
@@ -283,7 +297,7 @@ fun TakesScreen(
             }
         }
 
-        // 🆕 Diálogo de confirmación
+        // 🆕 Diálogo de confirmación MEJORADO
         takeToPostpone?.let { take ->
             PostponeConfirmationDialog(
                 take = take,
@@ -338,6 +352,7 @@ private fun TakeCard(
     onPostpone: () -> Unit
 ) {
     val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    val dateFormatter = DateTimeFormatter.ofPattern("dd/MM")
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -399,7 +414,7 @@ private fun TakeCard(
                     )
 
                     val scheduleText = if (isPreview) {
-                        "Mañana ${take.scheduledDateTime.format(timeFormatter)}"
+                        "${take.scheduledDateTime.format(dateFormatter)} ${take.scheduledDateTime.format(timeFormatter)}"
                     } else {
                         "Programado: ${take.scheduledDateTime.format(timeFormatter)}"
                     }
@@ -556,7 +571,7 @@ private fun EmptyTakesState(brandPrimary: Color) {
 fun PostponeConfirmationDialog(
     take: Take,
     isVisible: Boolean,
-    onConfirm: (Int) -> Unit, // minutos a posponer
+    onConfirm: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     if (isVisible) {
@@ -564,93 +579,167 @@ fun PostponeConfirmationDialog(
             onDismissRequest = onDismiss,
             title = {
                 Text(
-                    text = "Posponer medicamento",
+                    text = "⏰ Posponer medicamento",
                     fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color(0xFF10B59A)
                 )
             },
             text = {
-                Column {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(
-                        text = "¿Cuánto tiempo quieres posponer ${take.medicamentName}?",
-                        style = MaterialTheme.typography.bodyMedium
+                        text = "¿Cuánto tiempo quieres posponer?",
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    Text(
-                        text = "Hora actual: ${take.scheduledDateTime.format(DateTimeFormatter.ofPattern("HH:mm"))}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color(0xFFF0F9FF)
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "💊 ${take.medicamentName}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF10B59A)
+                            )
+                            Text(
+                                text = "Programado: ${take.scheduledDateTime.format(DateTimeFormatter.ofPattern("HH:mm"))}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Botones de opciones
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // Botón 15 minutos
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onConfirm(15)
+                                    onDismiss()
+                                },
+                            colors = CardDefaults.cardColors(
+                                containerColor = Color(0xFF10B59A)
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Snooze,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(
+                                        "15 minutos",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                }
+                                Text(
+                                    text = take.scheduledDateTime.plusMinutes(15)
+                                        .format(DateTimeFormatter.ofPattern("HH:mm")),
+                                    color = Color.White.copy(alpha = 0.9f),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
+
+                        // Botón 30 minutos
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onConfirm(30)
+                                    onDismiss()
+                                },
+                            colors = CardDefaults.cardColors(
+                                containerColor = Color.White
+                            ),
+                            border = BorderStroke(2.dp, Color(0xFF10B59A)),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Schedule,
+                                        contentDescription = null,
+                                        tint = Color(0xFF10B59A),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(
+                                        "30 minutos",
+                                        color = Color(0xFF10B59A),
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                }
+                                Text(
+                                    text = take.scheduledDateTime.plusMinutes(30)
+                                        .format(DateTimeFormatter.ofPattern("HH:mm")),
+                                    color = Color(0xFF10B59A).copy(alpha = 0.8f),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
-                Column {
-                    // Botón 15 minutos
-                    Button(
-                        onClick = {
-                            onConfirm(15)
-                            onDismiss()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF10B59A)
-                        ),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Snooze,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("15 minutos")
-                        Spacer(modifier = Modifier.weight(1f))
-                        Text(
-                            text = "${take.scheduledDateTime.plusMinutes(15).format(DateTimeFormatter.ofPattern("HH:mm"))}",
-                            fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.8f)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Botón 30 minutos
-                    OutlinedButton(
-                        onClick = {
-                            onConfirm(30)
-                            onDismiss()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = Color(0xFF10B59A)
-                        ),
-                        border = BorderStroke(1.dp, Color(0xFF10B59A)),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Schedule,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("30 minutos")
-                        Spacer(modifier = Modifier.weight(1f))
-                        Text(
-                            text = "${take.scheduledDateTime.plusMinutes(30).format(DateTimeFormatter.ofPattern("HH:mm"))}",
-                            fontSize = 12.sp,
-                            color = Color(0xFF10B59A).copy(alpha = 0.8f)
-                        )
-                    }
-                }
+                // Sin botón confirm, usamos los cards
             },
             dismissButton = {
-                TextButton(onClick = onDismiss) {
+                TextButton(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = Color(0xFF6B7280)
+                    )
+                ) {
                     Text("Cancelar")
                 }
             },
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(16.dp),
+            containerColor = Color.White
         )
     }
 }

@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -45,35 +44,10 @@ object Routes {
 @Composable
 fun NavGraph(
     navController: NavHostController,
-    userViewModel: UserViewModel,
-    openTakes: Boolean = false, // 🔧 NUEVO: Señal para abrir Takes
-    notificationUserId: Long? = null // 🔧 NUEVO: Auto-login desde notificación
+    userViewModel: UserViewModel
 ) {
     // 🔔 OBTENER CONTEXT PARA NOTIFICACIONES
     val context = LocalContext.current
-
-    // 🔧 NUEVO: Auto-login si viene de notificación
-    LaunchedEffect(Unit) {
-        if (openTakes && notificationUserId != null) {
-            // Intentar auto-login
-            val savedUser = userViewModel.checkSavedSession()
-            if (savedUser != null && savedUser.id == notificationUserId) {
-                // Auto-login exitoso, ir a Takes
-                navController.navigate(Routes.TAKES) {
-                    popUpTo(Routes.LOGIN) { inclusive = true }
-                }
-            }
-            // Si no hay sesión, seguirá el flujo normal al LOGIN
-        } else {
-            // Verificar si hay sesión guardada para auto-login normal
-            val savedUser = userViewModel.checkSavedSession()
-            if (savedUser != null) {
-                navController.navigate(Routes.HOME) {
-                    popUpTo(Routes.LOGIN) { inclusive = true }
-                }
-            }
-        }
-    }
 
     NavHost(navController = navController, startDestination = Routes.LOGIN) {
 
