@@ -1,16 +1,23 @@
 package com.pucetec.timeformed.viewmodel
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pucetec.timeformed.model.domain.Take
+import com.pucetec.timeformed.notification.NotificationHelper
 import com.pucetec.timeformed.repository.TakeRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-class TakeViewModel : ViewModel() {
+class TakeViewModel(
+    private val context: Context // 🔔 AGREGADO CONTEXT
+) : ViewModel() {
     private val repository = TakeRepository()
+
+    // 🔔 HELPER PARA NOTIFICACIONES
+    private val notificationHelper = NotificationHelper(context)
 
     private val _takes = MutableStateFlow<List<Take>>(emptyList())
     val takes: StateFlow<List<Take>> = _takes
@@ -62,7 +69,7 @@ class TakeViewModel : ViewModel() {
 
                 // Log adicional de las takes que se van a mostrar
                 result.forEachIndexed { index, take ->
-                    Log.d("TakeViewModel", "📋 Take a mostrar $index: ID=${take.id}, fecha=${take.scheduledDateTime}, tomado=${take.wasTaken}")
+                    Log.d("TakeViewModel", "📋 Take a mostrar $index: ID=${take.id}, medicamento=${take.medicamentName}, fecha=${take.scheduledDateTime}, tomado=${take.wasTaken}")
                 }
 
             } catch (e: Exception) {
@@ -77,12 +84,16 @@ class TakeViewModel : ViewModel() {
 
     fun markTakeAsTaken(take: Take) {
         val uid = _userId.value ?: 1L
-        Log.d("TakeViewModel", "✅ markTakeAsTaken iniciado - Take ID=${take.id}, userId actual=$uid")
+        Log.d("TakeViewModel", "✅ markTakeAsTaken iniciado - Take ID=${take.id}, medicamento=${take.medicamentName}, userId actual=$uid")
 
         viewModelScope.launch {
             try {
                 Log.d("TakeViewModel", "📤 Llamando repository.markAsTaken con userId=$uid...")
-                repository.markAsTaken(take.id, uid)  // ✅ ARREGLADO: Pasar userId
+                repository.markAsTaken(take.id, uid)
+
+                // 🔔 CANCELAR NOTIFICACIÓN YA QUE SE TOMÓ
+                notificationHelper.cancelNotification(take.id)
+                Log.d("TakeViewModel", "🔔 Notificación cancelada para ${take.medicamentName}")
 
                 Log.d("TakeViewModel", "🔄 Actualizando estado local...")
                 // Actualizar el estado local inmediatamente
@@ -92,7 +103,7 @@ class TakeViewModel : ViewModel() {
                             wasTaken = true,
                             takenDateTime = java.time.LocalDateTime.now()
                         )
-                        Log.d("TakeViewModel", "🔄 Take actualizado localmente: $updatedTake")
+                        Log.d("TakeViewModel", "🔄 Take actualizado localmente: ${updatedTake.medicamentName}")
                         updatedTake
                     } else t
                 }
@@ -103,6 +114,51 @@ class TakeViewModel : ViewModel() {
                 Log.e("TakeViewModel", "❌ Error en markTakeAsTaken: ${e.message}")
                 Log.e("TakeViewModel", "❌ Stack trace: ${e.stackTrace.contentToString()}")
                 _error.value = e.message ?: "Error marcando toma como tomada"
+            }
+        }
+    }
+
+    // 🔔 FUNCIÓN ACTUALIZADA: POSPONER TOMA CON NOTIFICACIONES
+    fun postponeTake(take: Take, minutes: Int = 15) {
+        val uid = _userId.value ?: 1L
+        Log.d("TakeViewModel", "⏰ postponeTake iniciado - Take ID=${take.id}, medicamento=${take.medicamentName}, posponer ${minutes} minutos")
+
+        viewModelScope.launch {
+            try {
+                // Calcular nueva hora
+                val newScheduledTime = take.scheduledDateTime.plusMinutes(minutes.toLong())
+                Log.d("TakeViewModel", "📅 Nueva hora programada: $newScheduledTime")
+
+                // Crear take actualizado
+                val postponedTake = take.copy(scheduledDateTime = newScheduledTime)
+
+                Log.d("TakeViewModel", "📤 Enviando take pospuesto al servidor...")
+                repository.update(take.id, postponedTake)
+
+                // 🔔 REPROGRAMAR NOTIFICACIÓN CON NUEVA HORA
+                notificationHelper.rescheduleNotification(
+                    takeId = take.id,
+                    medicationName = take.medicamentName ?: "Medicamento",
+                    dose = take.dose ?: "Dosis",
+                    newDateTime = newScheduledTime
+                )
+                Log.d("TakeViewModel", "🔔 Notificación reprogramada para ${take.medicamentName}")
+
+                Log.d("TakeViewModel", "🔄 Actualizando estado local...")
+                // Actualizar el estado local inmediatamente
+                _todayTakes.value = _todayTakes.value.map { t ->
+                    if (t.id == take.id) {
+                        Log.d("TakeViewModel", "🔄 Take pospuesto localmente: ${postponedTake.medicamentName} a ${postponedTake.scheduledDateTime}")
+                        postponedTake
+                    } else t
+                }
+
+                Log.d("TakeViewModel", "✅ postponeTake completado exitosamente")
+
+            } catch (e: Exception) {
+                Log.e("TakeViewModel", "❌ Error en postponeTake: ${e.message}")
+                Log.e("TakeViewModel", "❌ Stack trace: ${e.stackTrace.contentToString()}")
+                _error.value = e.message ?: "Error posponiendo toma"
             }
         }
     }

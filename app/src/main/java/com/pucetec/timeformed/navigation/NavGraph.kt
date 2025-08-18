@@ -4,9 +4,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -32,21 +34,47 @@ object Routes {
     const val HOME = "home"
     const val MEDS = "meds"
     const val TREATMENTS = "treatments"
-    const val TAKES = "takes"  // ✅ NUEVO
+    const val TAKES = "takes"
 
-    // ✅ CONSISTENTE: todo en camelCase
     private const val TREATMENT_MEDS_BASE = "treatmentMeds"
-    const val TREATMENT_MEDS = "$TREATMENT_MEDS_BASE/{treatmentId}"  // ✅ camelCase
+    const val TREATMENT_MEDS = "$TREATMENT_MEDS_BASE/{treatmentId}"
 
-    // ✅ Helper type-safe
     fun treatmentMeds(treatmentId: Long) = "$TREATMENT_MEDS_BASE/$treatmentId"
 }
 
 @Composable
 fun NavGraph(
     navController: NavHostController,
-    userViewModel: UserViewModel
+    userViewModel: UserViewModel,
+    openTakes: Boolean = false, // 🔧 NUEVO: Señal para abrir Takes
+    notificationUserId: Long? = null // 🔧 NUEVO: Auto-login desde notificación
 ) {
+    // 🔔 OBTENER CONTEXT PARA NOTIFICACIONES
+    val context = LocalContext.current
+
+    // 🔧 NUEVO: Auto-login si viene de notificación
+    LaunchedEffect(Unit) {
+        if (openTakes && notificationUserId != null) {
+            // Intentar auto-login
+            val savedUser = userViewModel.checkSavedSession()
+            if (savedUser != null && savedUser.id == notificationUserId) {
+                // Auto-login exitoso, ir a Takes
+                navController.navigate(Routes.TAKES) {
+                    popUpTo(Routes.LOGIN) { inclusive = true }
+                }
+            }
+            // Si no hay sesión, seguirá el flujo normal al LOGIN
+        } else {
+            // Verificar si hay sesión guardada para auto-login normal
+            val savedUser = userViewModel.checkSavedSession()
+            if (savedUser != null) {
+                navController.navigate(Routes.HOME) {
+                    popUpTo(Routes.LOGIN) { inclusive = true }
+                }
+            }
+        }
+    }
+
     NavHost(navController = navController, startDestination = Routes.LOGIN) {
 
         // 🔐 LOGIN
@@ -101,20 +129,21 @@ fun NavGraph(
             )
         }
 
-        // 🔗 TREATMENT MEDS
+        // 🔗 TREATMENT MEDS - 🔔 CON CONTEXT PARA NOTIFICACIONES
         composable(
             route = Routes.TREATMENT_MEDS,
-            arguments = listOf(navArgument("treatmentId") { type = NavType.LongType })  // ✅ camelCase
+            arguments = listOf(navArgument("treatmentId") { type = NavType.LongType })
         ) { backStackEntry ->
-            val treatmentId = backStackEntry.arguments?.getLong("treatmentId")  // ✅ camelCase
+            val treatmentId = backStackEntry.arguments?.getLong("treatmentId")
             if (treatmentId == null) {
                 navController.popBackStack()
                 return@composable
             }
 
             val currentUser by userViewModel.user.collectAsState(initial = null)
+            // 🔔 PASAR CONTEXT AL VIEWMODEL
             val treatmentMedViewModel: TreatmentMedViewModel =
-                viewModel(viewModelStoreOwner = backStackEntry)
+                viewModel(viewModelStoreOwner = backStackEntry) { TreatmentMedViewModel(context) }
 
             val user = currentUser
             if (user == null) {
@@ -129,10 +158,12 @@ fun NavGraph(
             }
         }
 
-        // ⏰ TAKES
+        // ⏰ TAKES - 🔔 CON CONTEXT PARA NOTIFICACIONES
         composable(Routes.TAKES) { backStackEntry ->
             val currentUser by userViewModel.user.collectAsState(initial = null)
-            val takeViewModel: TakeViewModel = viewModel(viewModelStoreOwner = backStackEntry)
+            // 🔔 PASAR CONTEXT AL VIEWMODEL
+            val takeViewModel: TakeViewModel =
+                viewModel(viewModelStoreOwner = backStackEntry) { TakeViewModel(context) }
 
             val user = currentUser
             if (user == null) {

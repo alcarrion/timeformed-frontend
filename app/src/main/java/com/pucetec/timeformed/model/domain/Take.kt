@@ -7,5 +7,7 @@ data class Take(
     val treatmentMedId: Long,
     val scheduledDateTime: LocalDateTime,
     val takenDateTime: LocalDateTime? = null,
-    val wasTaken: Boolean = false
+    val wasTaken: Boolean = false,
+    val medicamentName: String = "",
+    val dose: String = ""
 )

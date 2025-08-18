@@ -1,10 +1,12 @@
 package com.pucetec.timeformed.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pucetec.timeformed.model.domain.Med
 import com.pucetec.timeformed.model.domain.Take
 import com.pucetec.timeformed.model.domain.TreatmentMed
+import com.pucetec.timeformed.notification.NotificationHelper
 import com.pucetec.timeformed.repository.MedRepository
 import com.pucetec.timeformed.repository.TakeRepository
 import com.pucetec.timeformed.repository.TreatmentMedRepository
@@ -15,10 +17,15 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-class TreatmentMedViewModel : ViewModel() {
+class TreatmentMedViewModel(
+    private val context: Context // 🔔 AGREGADO CONTEXT
+) : ViewModel() {
     private val treatmentMedRepository = TreatmentMedRepository()
     private val medRepository = MedRepository()
-    private val takeRepository = TakeRepository()  // ✅ AGREGAR ESTO
+    private val takeRepository = TakeRepository()
+
+    // 🔔 HELPER PARA NOTIFICACIONES
+    private val notificationHelper = NotificationHelper(context)
 
     private val _treatmentMeds = MutableStateFlow<List<TreatmentMed>>(emptyList())
     val treatmentMeds: StateFlow<List<TreatmentMed>> = _treatmentMeds
@@ -98,12 +105,13 @@ class TreatmentMedViewModel : ViewModel() {
                 // 1. Crear TreatmentMed
                 val createdTreatmentMed = treatmentMedRepository.create(treatmentMed)
 
-                // 2. ✅ CREAR TAKES AUTOMÁTICAMENTE
+                // 2. ✅ CREAR TAKES AUTOMÁTICAMENTE CON NOTIFICACIONES
                 createAutomaticTakes(
                     treatmentMedId = createdTreatmentMed.id,
                     frequencyHours = frequencyHours,
                     durationDays = durationDays,
-                    startHour = startHour
+                    startHour = startHour,
+                    dose = dose // 🔔 PASAMOS LA DOSIS
                 )
 
                 loadTreatmentMeds(treatmentId)
@@ -118,12 +126,13 @@ class TreatmentMedViewModel : ViewModel() {
         }
     }
 
-    // ✅ NUEVA FUNCIÓN: Crear Takes automáticamente
+    // ✅ FUNCIÓN ACTUALIZADA: Crear Takes automáticamente CON NOTIFICACIONES
     private suspend fun createAutomaticTakes(
         treatmentMedId: Long,
         frequencyHours: Int,
         durationDays: Int,
-        startHour: String
+        startHour: String,
+        dose: String // 🔔 AGREGADO PARÁMETRO DOSE
     ) {
         _creatingTakes.value = true
 
@@ -157,7 +166,16 @@ class TreatmentMedViewModel : ViewModel() {
                     wasTaken = false
                 )
 
-                takeRepository.create(take)
+                // 1. Crear take en backend
+                val createdTake = takeRepository.create(take)
+
+                // 🔔 2. PROGRAMAR NOTIFICACIÓN PARA ESTA TOMA
+                notificationHelper.scheduleNotification(
+                    takeId = createdTake.id,
+                    medicationName = "Medicamento", // Por ahora hardcodeado
+                    dose = dose,
+                    scheduledDateTime = currentDateTime
+                )
 
                 // Actualizar progreso
                 _takesCreated.value = index + 1
@@ -166,8 +184,7 @@ class TreatmentMedViewModel : ViewModel() {
                 currentDateTime = currentDateTime.plusHours(frequencyHours.toLong())
             }
 
-            // TODO: Aquí después programaremos las notificaciones
-            // scheduleNotifications(treatmentMedId, totalTakes)
+            println("✅ Creadas $totalTakes tomas automáticas con notificaciones")
 
         } catch (e: Exception) {
             // Log del error pero no fallar todo el proceso

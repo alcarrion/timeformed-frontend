@@ -19,10 +19,13 @@ class TakeMapper {
 
     fun toDomain(response: TakeResponse): Take = Take(
         id = response.id,
-        treatmentMedId = response.treatmentMedId, // ✅ Ahora viene del response
+        treatmentMedId = response.treatmentMedId,
         scheduledDateTime = LocalDateTime.parse(response.scheduledDateTime, formatter),
         takenDateTime = response.takenDateTime?.let { LocalDateTime.parse(it, formatter) },
-        wasTaken = response.wasTaken
+        wasTaken = response.wasTaken,
+        // AGREGAR ESTOS DOS CAMPOS:
+        medicamentName = response.medicamentName,
+        dose = response.dose
     )
 
     fun toDomainList(responses: List<TakeResponse>): List<Take> =
