@@ -1,24 +1,23 @@
 package com.pucetec.timeformed.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.Medication
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,157 +25,333 @@ import androidx.navigation.NavController
 import com.pucetec.timeformed.navigation.Routes
 import com.pucetec.timeformed.viewmodel.UserViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+
 @Composable
 fun HomeScreen(navController: NavController, viewModel: UserViewModel) {
-    val primaryBlue = Color(0xFF3B5998)
-    val bgLight = Color(0xFFEAF6FF)
+    // Tu paleta de colores verde (como login/register)
+    val brandPrimary = Color(0xFF10B59A)
+    val brandSecondary = Color(0xFF12C2B1)
+    val bgLight = Color(0xFFF8F9FA)
 
     val user = viewModel.user.collectAsState().value
     val displayName = user?.name ?: "Usuario"
+    val userInitials = displayName.take(2).uppercase()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("TimeForMed", color = Color.White) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = primaryBlue),
-                actions = {
-                    Box(
-                        modifier = Modifier
-                            .padding(end = 12.dp)
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF2E4475)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Person, contentDescription = null, tint = Color.White)
-                    }
-                }
-            )
-        },
-        containerColor = bgLight
-    ) { padding ->
+    var showLogoutDialog by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bgLight)
+    ) {
         Column(
             modifier = Modifier
-                .padding(padding)
                 .fillMaxSize()
-                .background(bgLight)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-
-            // Header con degradado + botones grandes
+            // Header con gradiente verde + efectos decorativos
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .height(280.dp)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xFF3B5998), Color(0xFF5F7BBF))
+                            listOf(brandSecondary, brandPrimary)
                         )
                     )
-                    .padding(20.dp)
             ) {
-                Column {
-                    Text(
-                        "Hola, $displayName 👋",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Gestiona tus medicamentos y tratamientos fácilmente.",
-                        fontSize = 14.sp,
-                        color = Color(0xFFE7EEFF)
-                    )
-                    Spacer(Modifier.height(16.dp))
+                // Círculos decorativos difuminados
+                Box(
+                    modifier = Modifier
+                        .size(200.dp)
+                        .align(Alignment.TopEnd)
+                        .offset(x = 60.dp, y = (-40).dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.15f))
+                        .blur(50.dp)
+                )
 
-                    // Botones de acción grandes (3 botones ahora)
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = { navController.navigate(Routes.MEDS) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                            contentPadding = PaddingValues(vertical = 14.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Medication,
-                                contentDescription = null,
-                                tint = Color(0xFF3B5998)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Ir a Medicamentos", color = Color(0xFF3B5998), fontSize = 16.sp)
+                Box(
+                    modifier = Modifier
+                        .size(150.dp)
+                        .align(Alignment.TopStart)
+                        .offset(x = (-30).dp, y = (-20).dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .blur(40.dp)
+                )
+
+                Box(
+                    modifier = Modifier
+                        .size(120.dp)
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 40.dp, y = 30.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.1f))
+                        .blur(35.dp)
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // Top bar con logo y avatar
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "TimeForMed",
+                            color = Color.White,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        // Avatar con menú desplegable
+                        Box {
+                            var showDropdown by remember { mutableStateOf(false) }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.2f))
+                                    .clickable { showDropdown = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = userInitials,
+                                    color = Color.White,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            // Dropdown menu
+                            // Dropdown menu - REEMPLAZA TODO ESTE BLOQUE
+                            DropdownMenu(
+                                expanded = showDropdown,
+                                onDismissRequest = { showDropdown = false },
+                                modifier = Modifier.background(Color.White)
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                Icons.Default.ExitToApp,
+                                                contentDescription = null,
+                                                tint = Color(0xFFEF4444),
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Text("Cerrar Sesión", color = Color(0xFFEF4444))
+                                        }
+                                    },
+                                    onClick = {
+                                        showDropdown = false
+                                        showLogoutDialog = true
+                                    }
+                                )
+                            }
                         }
+                    }
 
-                        OutlinedButton(
-                            onClick = { navController.navigate(Routes.TREATMENTS) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            border = ButtonDefaults.outlinedButtonBorder.copy(width = 1.2.dp),
-                            contentPadding = PaddingValues(vertical = 14.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.LocalHospital,
-                                contentDescription = null,
-                                tint = Color.White
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Ir a Tratamientos", color = Color.White, fontSize = 16.sp)
-                        }
+                    // Saludo personalizado
+                    Column {
+                        Text(
+                            "Hola, $displayName 👋",
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Gestiona tus medicamentos y tratamientos\nfácilmente.",
+                            fontSize = 14.sp,
+                            color = Color.White.copy(alpha = 0.9f),
+                            lineHeight = 20.sp
+                        )
+                    }
 
-                        // ✅ NUEVO BOTÓN - MIS TOMAS
+                    // Botones de acción principales
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // Botón destacado - Mis Tomas de Hoy
                         Button(
                             onClick = { navController.navigate(Routes.TAKES) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp),
+                            shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF10B59A),
-                                contentColor = Color.White
+                                containerColor = Color.White,
+                                contentColor = brandPrimary
                             ),
-                            contentPadding = PaddingValues(vertical = 14.dp)
+                            elevation = ButtonDefaults.buttonElevation(8.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Schedule,
                                 contentDescription = null,
-                                tint = Color.White
+                                modifier = Modifier.size(24.dp)
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Mis Tomas de Hoy", color = Color.White, fontSize = 16.sp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                "Mis Tomas de Hoy",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // Medicamentos
+                            OutlinedButton(
+                                onClick = { navController.navigate(Routes.MEDS) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                border = ButtonDefaults.outlinedButtonBorder.copy(
+                                    width = 1.5.dp,
+                                    brush = androidx.compose.ui.graphics.SolidColor(Color.White)
+                                ),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Medication,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Medicamentos", fontSize = 14.sp)
+                            }
+
+                            // Tratamientos
+                            OutlinedButton(
+                                onClick = { navController.navigate(Routes.TREATMENTS) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                border = ButtonDefaults.outlinedButtonBorder.copy(
+                                    width = 1.5.dp,
+                                    brush = androidx.compose.ui.graphics.SolidColor(Color.White)
+                                ),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.LocalHospital,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Tratamientos", fontSize = 14.sp)
+                            }
                         }
                     }
                 }
             }
 
-            // Tarjeta: Medicamentos
-            FeatureCard(
-                title = "Medicamentos",
-                subtitle = "Crea, edita y elimina tus fármacos",
-                icon = Icons.Default.Medication,
-                primary = primaryBlue
-            ) { navController.navigate(Routes.MEDS) }
+            // Contenido inferior con cards
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // Tarjeta: Medicamentos
+                FeatureCard(
+                    title = "Medicamentos",
+                    subtitle = "Crea, edita y elimina tus fármacos",
+                    icon = Icons.Default.Medication,
+                    iconColor = Color(0xFF6366F1),
+                    onClick = { navController.navigate(Routes.MEDS) }
+                )
 
-            // Tarjeta: Tratamientos
-            FeatureCard(
-                title = "Tratamientos",
-                subtitle = "Organiza tus tratamientos activos",
-                icon = Icons.Default.LocalHospital,
-                primary = primaryBlue
-            ) { navController.navigate(Routes.TREATMENTS) }
+                // Tarjeta: Tratamientos
+                FeatureCard(
+                    title = "Tratamientos",
+                    subtitle = "Organiza tus tratamientos activos",
+                    icon = Icons.Default.LocalHospital,
+                    iconColor = Color(0xFFEC4899),
+                    onClick = { navController.navigate(Routes.TREATMENTS) }
+                )
 
-            // ✅ NUEVA TARJETA - MIS TOMAS
-            FeatureCard(
-                title = "Mis Tomas",
-                subtitle = "Revisa y marca tus tomas de hoy",
-                icon = Icons.Default.Schedule,
-                primary = Color(0xFF10B59A)
-            ) { navController.navigate(Routes.TAKES) }
+                // Tarjeta: Mis Tomas
+                FeatureCard(
+                    title = "Mis Tomas",
+                    subtitle = "Revisa y marca tus tomas de hoy",
+                    icon = Icons.Default.Schedule,
+                    iconColor = brandPrimary,
+                    onClick = { navController.navigate(Routes.TAKES) }
+                )
 
-            Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(16.dp))
+            }
         }
+    }
+
+    // Dialog de confirmación para cerrar sesión
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            icon = {
+                Icon(
+                    Icons.Default.ExitToApp,
+                    contentDescription = null,
+                    tint = Color(0xFFEF4444),
+                    modifier = Modifier.size(48.dp)
+                )
+            },
+            title = {
+                Text(
+                    "Cerrar Sesión",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text("¿Estás seguro de que quieres cerrar sesión?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showLogoutDialog = false
+                        // Limpiar usuario y navegar al login
+                        viewModel.logout()
+                        navController.navigate(Routes.LOGIN) {
+                            popUpTo(Routes.HOME) { inclusive = true }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFEF4444)
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Cerrar Sesión")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showLogoutDialog = false },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = brandPrimary
+                    )
+                ) {
+                    Text("Cancelar")
+                }
+            },
+            shape = RoundedCornerShape(20.dp)
+        )
     }
 }
 
@@ -184,42 +359,66 @@ fun HomeScreen(navController: NavController, viewModel: UserViewModel) {
 private fun FeatureCard(
     title: String,
     subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    primary: Color,
+    icon: ImageVector,
+    iconColor: Color,
     onClick: () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF3F7FF)),
-        elevation = CardDefaults.cardElevation(3.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(4.dp),
         shape = RoundedCornerShape(18.dp)
     ) {
         Row(
             modifier = Modifier
-                .padding(18.dp)
+                .padding(20.dp)
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(56.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFE0E7FF)),
+                    .background(iconColor.copy(alpha = 0.1f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = primary)
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(28.dp)
+                )
             }
-            Spacer(Modifier.width(14.dp))
+
+            Spacer(Modifier.width(16.dp))
+
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = primary, fontWeight = FontWeight.SemiBold)
+                Text(
+                    title,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF1A1A1A)
+                )
                 Spacer(Modifier.height(4.dp))
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFF606A80))
+                Text(
+                    subtitle,
+                    fontSize = 14.sp,
+                    color = Color(0xFF666666)
+                )
             }
+
             Button(
                 onClick = onClick,
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = primary)
-            ) { Text("Abrir") }
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = iconColor
+                ),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text("Abrir", fontSize = 14.sp)
+            }
         }
     }
 }

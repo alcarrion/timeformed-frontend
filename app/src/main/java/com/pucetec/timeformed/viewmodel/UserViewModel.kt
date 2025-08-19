@@ -56,4 +56,25 @@ class UserViewModel : ViewModel() {
             }
         }
     }
+
+    // 🚪 LOGOUT - Limpiar sesión
+    fun logout() {
+        _user.value = null
+        _error.value = null
+    }
+
+    // 🧹 LIMPIAR ERRORES
+    fun clearError() {
+        _error.value = null
+    }
+
+    // ✅ VERIFICAR SI HAY SESIÓN ACTIVA
+    fun hasActiveSession(): Boolean {
+        return _user.value != null
+    }
+
+    // 👤 OBTENER USUARIO ACTUAL
+    fun getCurrentUser(): User? {
+        return _user.value
+    }
 }

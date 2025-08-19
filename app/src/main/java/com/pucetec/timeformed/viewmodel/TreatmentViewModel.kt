@@ -85,7 +85,7 @@ class TreatmentViewModel : ViewModel() {
         }
     }
 
-    // 🔴 Eliminar
+    // 🔴 Eliminar - CON MANEJO MEJORADO DE ERRORES
     fun deleteTreatment(id: Long, userId: Long? = _userId.value) {
         val uid = userId ?: return
         viewModelScope.launch {
@@ -95,7 +95,18 @@ class TreatmentViewModel : ViewModel() {
                 repository.delete(id)
                 loadTreatmentsForUser(uid)
             } catch (e: Exception) {
-                _error.value = e.message ?: "Error eliminando tratamiento"
+                _error.value = when {
+                    e.message?.contains("500") == true -> {
+                        "❌ No se puede eliminar este tratamiento porque tiene medicamentos asociados.\n\n💡 Ve a 'Medicamentos' y elimina primero todos los medicamentos de este tratamiento."
+                    }
+                    e.message?.contains("foreign key", ignoreCase = true) == true ||
+                            e.message?.contains("constraint", ignoreCase = true) == true -> {
+                        "❌ Este tratamiento tiene medicamentos asociados.\n\n💡 Elimina primero todos los medicamentos para poder borrar el tratamiento."
+                    }
+                    else -> {
+                        e.message ?: "Error eliminando tratamiento"
+                    }
+                }
             } finally {
                 _isLoading.value = false
             }

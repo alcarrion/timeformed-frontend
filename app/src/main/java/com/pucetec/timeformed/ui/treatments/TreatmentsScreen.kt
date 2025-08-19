@@ -1,25 +1,27 @@
 package com.pucetec.timeformed.ui.treatments
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
 import com.pucetec.timeformed.model.domain.Treatment
 import com.pucetec.timeformed.viewmodel.TreatmentViewModel
@@ -31,351 +33,795 @@ fun TreatmentsScreen(
     viewModel: TreatmentViewModel,
     userViewModel: UserViewModel
 ) {
-    // paleta (lowerCamel para evitar warnings)
-    val green = Color(0xFF10B981)
-    val greenDark = Color(0xFF059669)
-    val greenSoft = Color(0xFFE6FFF4)
-    val cardBg = Color(0xFFFFFFFF)
+    // Tu paleta de colores consistente
+    val brandPrimary = Color(0xFF10B59A)
+    val brandSecondary = Color(0xFF12C2B1)
+    val bgLight = Color(0xFFF8F9FA)
 
-    // VM state
+    // Estados del ViewModel
     val treatments by viewModel.treatments.collectAsState()
-    val selectedState by viewModel.selectedTreatment.collectAsState()
+    val selectedTreatment by viewModel.selectedTreatment.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
 
-    // usuario
+    // Usuario actual
     val user = userViewModel.user.collectAsState().value
 
-    // form
-    var name by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
+    // Estados locales
+    var showAddDialog by remember { mutableStateOf(false) }
+    var showEditDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
+    var treatmentToDelete by remember { mutableStateOf<Treatment?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
 
-    val snackbar = remember { SnackbarHostState() }
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    // cargar al entrar
-    LaunchedEffect(user?.id) { user?.id?.let(viewModel::setUserId) }
+    // Cargar tratamientos
+    LaunchedEffect(user?.id) {
+        user?.id?.let { viewModel.setUserId(it) }
+    }
 
-    // copiar a local para permitir smart-cast
-    val selected: Treatment? = selectedState
-
-    // sincronizar formulario con selección
-    LaunchedEffect(selected) {
-        selected?.let {
-            name = it.name
-            description = it.description
-        } ?: run {
-            name = ""
-            description = ""
+    // Mostrar errores
+    LaunchedEffect(error) {
+        error?.let {
+            snackbarHostState.showSnackbar(it)
         }
     }
 
-    // errores
-    LaunchedEffect(error) { error?.let { snackbar.showSnackbar(it) } }
+    // Filtrar tratamientos
+    val filteredTreatments = remember(treatments, searchQuery) {
+        if (searchQuery.isBlank()) {
+            treatments
+        } else {
+            treatments.filter { treatment ->
+                treatment.name.contains(searchQuery, ignoreCase = true) ||
+                        treatment.description.contains(searchQuery, ignoreCase = true)
+            }
+        }
+    }
 
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(greenSoft)
-                .padding(padding)
-        ) {
-            Column(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bgLight)
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Header hermoso con gradiente - ARREGLADO
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp)
+                    .fillMaxWidth()
+                    .height(140.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(brandSecondary, brandPrimary)
+                        )
+                    )
             ) {
-                // header
-                Text(
-                    if (selected == null) "Todos los Tratamientos" else "Editar tratamiento",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF1B1B1B)
-                )
-                Text(
-                    if (selected == null) "Crea, visualiza y vincula medicamentos"
-                    else "Modifica los datos y guarda los cambios",
-                    color = Color(0xFF4E4E4E),
-                    fontSize = 13.sp
+                // Efectos decorativos
+                Box(
+                    modifier = Modifier
+                        .size(150.dp)
+                        .align(Alignment.TopEnd)
+                        .offset(x = 40.dp, y = (-30).dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .blur(40.dp)
                 )
 
-                Spacer(Modifier.height(16.dp))
+                Box(
+                    modifier = Modifier
+                        .size(100.dp)
+                        .align(Alignment.TopStart)
+                        .offset(x = (-20).dp, y = (-10).dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .blur(30.dp)
+                )
 
-                // formulario
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = cardBg),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(
-                            if (selected == null) "Nuevo tratamiento" else "Editar tratamiento",
-                            fontWeight = FontWeight.SemiBold,
-                            color = greenDark
-                        )
-                        Spacer(Modifier.height(10.dp))
-
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { name = it },
-                            label = { Text("Nombre", color = Color(0xFF1B1B1B)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = description,
-                            onValueChange = { description = it },
-                            label = { Text("Descripción", color = Color(0xFF1B1B1B)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 2,
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        Spacer(Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    // Top bar - ICONOS ARREGLADOS
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = { navController.popBackStack() },
+                            modifier = Modifier
+                                .size(44.dp) // Más grande
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.2f))
                         ) {
-                            if (selected == null) {
-                                Button(
-                                    onClick = {
-                                        val uid = user?.id ?: return@Button
-                                        val treatment = Treatment(
-                                            id = 0L,
-                                            name = name.trim(),
-                                            description = description.trim(),
-                                            userId = uid
-                                        )
-                                        viewModel.createTreatment(treatment) {
-                                            name = ""
-                                            description = ""
-                                        }
-                                    },
-                                    enabled = name.isNotBlank(),
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = green,
-                                        contentColor = Color.White
-                                    )
-                                ) {
-                                    Icon(Icons.Default.Medication, contentDescription = null)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Crear tratamiento")
-                                }
-                            } else {
-                                Button(
-                                    onClick = {
-                                        val uid = user?.id ?: return@Button
-                                        val updated = selected.copy(
-                                            name = name.trim(),
-                                            description = description.trim(),
-                                            userId = uid
-                                        )
-                                        viewModel.updateTreatment(updated) {
-                                            name = ""
-                                            description = ""
-                                        }
-                                    },
-                                    enabled = name.isNotBlank(),
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = green,
-                                        contentColor = Color.White
-                                    )
-                                ) {
-                                    Icon(Icons.Default.Medication, contentDescription = null)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Guardar cambios")
-                                }
+                            Icon(
+                                Icons.Default.ArrowBack,
+                                contentDescription = "Volver",
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp) // Más grande
+                            )
+                        }
 
-                                OutlinedButton(
-                                    onClick = {
-                                        viewModel.clearSelection()
-                                        name = ""
-                                        description = ""
-                                    },
-                                    shape = RoundedCornerShape(14.dp)
-                                ) {
-                                    Text("Cancelar")
-                                }
-                            }
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Text(
+                            text = "Tratamientos",
+                            color = Color.White,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Spacer(modifier = Modifier.weight(1f))
+
+                        // Botón de cerrar sesión - ARREGLADO
+                        IconButton(
+                            onClick = { showLogoutDialog = true },
+                            modifier = Modifier
+                                .size(44.dp) // Más grande
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.2f))
+                        ) {
+                            Icon(
+                                Icons.Default.ExitToApp,
+                                contentDescription = "Cerrar sesión",
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp) // Más grande
+                            )
                         }
                     }
-                }
 
-                Spacer(Modifier.height(20.dp))
-
-                // lista
-                if (treatments.isEmpty()) {
-                    EmptyState(
-                        hint = "Aún no tienes tratamientos",
-                        sub = "Crea tu primer tratamiento para empezar",
-                        accent = green
+                    // Campo de búsqueda
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("🔍 Buscar tratamientos...", color = Color(0xFF666666)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(30.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White,
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent
+                        )
                     )
+                }
+            }
+
+            // Contenido principal
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp)
+                    .offset(y = (-10).dp)
+            ) {
+                if (filteredTreatments.isEmpty()) {
+                    // Estado vacío hermoso
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(80.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(
+                                            Color(0xFFFF6B6B).copy(alpha = 0.2f),
+                                            Color(0xFFFF6B6B).copy(alpha = 0.1f)
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.LocalHospital,
+                                contentDescription = null,
+                                tint = Color(0xFFFF6B6B),
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Text(
+                            text = if (searchQuery.isBlank()) "No hay tratamientos" else "Sin resultados",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF1A1A1A)
+                        )
+
+                        Text(
+                            text = if (searchQuery.isBlank()) "Crea tu primer tratamiento médico" else "Intenta con otro término",
+                            fontSize = 14.sp,
+                            color = Color(0xFF666666),
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
                 } else {
                     LazyColumn(
-                        contentPadding = PaddingValues(bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(vertical = 16.dp)
                     ) {
-                        items(treatments, key = { it.id }) { treatment ->
+                        items(filteredTreatments, key = { it.id }) { treatment ->
                             TreatmentCard(
                                 treatment = treatment,
-                                accent = green,
-                                accentDark = greenDark,
+                                onEdit = {
+                                    viewModel.selectTreatment(treatment)
+                                    showEditDialog = true
+                                },
+                                onDelete = {
+                                    treatmentToDelete = treatment
+                                    showDeleteDialog = true
+                                },
                                 onOpenMeds = {
                                     navController.navigate("treatmentMeds/${treatment.id}")
-                                },
-                                onEdit = { viewModel.selectTreatment(treatment) },
-                                onDelete = {
-                                    if (treatment.id > 0) {
-                                        viewModel.deleteTreatment(treatment.id, treatment.userId)
-                                    } else {
-                                        // opcional: mostrar error local si id==0
-                                    }
                                 }
                             )
                         }
                     }
                 }
             }
+        }
 
-            // overlay loading
-            if (isLoading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.06f)),
-                    contentAlignment = Alignment.Center
-                ) { CircularProgressIndicator() }
+        // FAB extendido para crear
+        ExtendedFloatingActionButton(
+            onClick = { showAddDialog = true },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(20.dp),
+            containerColor = Color(0xFFFF6B6B),
+            contentColor = Color.White,
+            elevation = FloatingActionButtonDefaults.elevation(8.dp)
+        ) {
+            Icon(
+                Icons.Default.LocalHospital,
+                contentDescription = "Crear",
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                "Crear",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        // Loading overlay
+        if (isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.3f)),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = brandPrimary)
             }
         }
+
+        // Snackbar
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
+        ) {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                snackbar = { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            )
+        }
+    }
+
+    // Dialog para agregar tratamiento - ARREGLADO
+    if (showAddDialog) {
+        TreatmentDialog(
+            title = "Nuevo Tratamiento",
+            onDismiss = { showAddDialog = false },
+            onSave = { name, description ->
+                val userId = user?.id ?: return@TreatmentDialog
+                val treatment = Treatment(
+                    id = 0L,
+                    name = name,
+                    description = description,
+                    userId = userId
+                )
+                viewModel.createTreatment(treatment) {
+                    showAddDialog = false
+                }
+            }
+        )
+    }
+
+    // Dialog para editar tratamiento - ARREGLADO
+    if (showEditDialog && selectedTreatment != null) {
+        TreatmentDialog(
+            title = "Editar Tratamiento",
+            initialName = selectedTreatment!!.name,
+            initialDescription = selectedTreatment!!.description,
+            onDismiss = {
+                showEditDialog = false
+                viewModel.clearSelection()
+            },
+            onSave = { name, description ->
+                val userId = user?.id ?: return@TreatmentDialog
+                val updated = selectedTreatment!!.copy(
+                    name = name,
+                    description = description,
+                    userId = userId
+                )
+                viewModel.updateTreatment(updated) {
+                    showEditDialog = false
+                    viewModel.clearSelection()
+                }
+            }
+        )
+    }
+
+    // Dialog de confirmación para eliminar
+    if (showDeleteDialog && treatmentToDelete != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showDeleteDialog = false
+                treatmentToDelete = null
+            },
+            icon = {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = Color(0xFFEF4444),
+                    modifier = Modifier.size(32.dp)
+                )
+            },
+            title = {
+                Text(
+                    "Eliminar tratamiento",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Text("¿Eliminar \"${treatmentToDelete!!.name}\"? También se eliminarán todos los medicamentos asociados.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        treatmentToDelete?.let {
+                            viewModel.deleteTreatment(it.id, it.userId)
+                        }
+                        showDeleteDialog = false
+                        treatmentToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFEF4444)
+                    ),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        treatmentToDelete = null
+                    }
+                ) {
+                    Text("Cancelar", color = Color(0xFF666666))
+                }
+            },
+            shape = RoundedCornerShape(16.dp)
+        )
+    }
+
+    // Dialog de confirmación para cerrar sesión
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            icon = {
+                Icon(
+                    Icons.Default.ExitToApp,
+                    contentDescription = null,
+                    tint = Color(0xFFEF4444),
+                    modifier = Modifier.size(32.dp)
+                )
+            },
+            title = {
+                Text(
+                    "Cerrar Sesión",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Text("¿Estás seguro de que quieres cerrar sesión?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showLogoutDialog = false
+                        navController.navigate("login") {
+                            popUpTo("home") { inclusive = true }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFEF4444)
+                    ),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("Cerrar Sesión")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showLogoutDialog = false }
+                ) {
+                    Text("Cancelar", color = Color(0xFF666666))
+                }
+            },
+            shape = RoundedCornerShape(16.dp)
+        )
     }
 }
 
 @Composable
 private fun TreatmentCard(
     treatment: Treatment,
-    accent: Color,
-    accentDark: Color,
-    onOpenMeds: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onOpenMeds: () -> Unit
 ) {
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(accent.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Medication, contentDescription = null, tint = accentDark)
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        treatment.name,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 18.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = Color(0xFF1B1B1B)
-                    )
-                    Text(
-                        treatment.description.ifBlank { "Sin descripción" },
-                        color = Color(0xFF4E4E4E),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                StatusPill(text = "Activo", color = accent)
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                OutlinedButton(onClick = onOpenMeds, shape = RoundedCornerShape(12.dp)) {
-                    Icon(Icons.Default.Medication, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Medicamentos", color = Color(0xFF1B1B1B))
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onEdit, shape = RoundedCornerShape(12.dp)) {
-                        Icon(Icons.Default.Edit, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Editar", color = Color(0xFF1B1B1B))
-                    }
-                    OutlinedButton(
-                        onClick = onDelete,
-                        enabled = treatment.id > 0, // evita intentar borrar sin ID real
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Eliminar", color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatusPill(text: String, color: Color) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.15f))
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(text, fontSize = 12.sp, color = Color(0xFF1B1B1B))
-    }
-}
-
-@Composable
-private fun EmptyState(hint: String, sub: String, accent: Color) {
-    Column(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .clickable { onOpenMeds() },
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(4.dp),
+        shape = RoundedCornerShape(20.dp)
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .size(90.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(accent.copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .padding(20.dp)
         ) {
-            Icon(Icons.Default.Medication, contentDescription = null, tint = accent)
+            // Header del tratamiento
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Ícono del tratamiento
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            Brush.radialGradient(
+                                listOf(
+                                    Color(0xFFFF6B6B).copy(alpha = 0.2f),
+                                    Color(0xFFFF6B6B).copy(alpha = 0.1f)
+                                )
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.LocalHospital,
+                        contentDescription = null,
+                        tint = Color(0xFFFF6B6B),
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                // Info del tratamiento
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = treatment.name,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1A1A1A)
+                    )
+                    Text(
+                        text = if (treatment.description.isBlank()) "Sin descripción" else treatment.description,
+                        fontSize = 14.sp,
+                        color = Color(0xFF666666),
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+
+                // Badge de estado
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFF10B59A).copy(alpha = 0.1f))
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF10B59A))
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            "Activo",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF10B59A)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Botones de acción
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Botón principal - Ver medicamentos
+                Button(
+                    onClick = onOpenMeds,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFF6B6B)
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Medication,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Medicamentos", fontSize = 14.sp)
+                }
+
+                // Botón editar
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF6366F1).copy(alpha = 0.15f))
+                ) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = "Editar",
+                        tint = Color(0xFF6366F1),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                // Botón eliminar
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFEF4444).copy(alpha = 0.15f))
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Eliminar",
+                        tint = Color(0xFFEF4444),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        Text(hint, fontWeight = FontWeight.SemiBold, color = Color(0xFF1B1B1B))
-        Text(sub, color = Color(0xFF4E4E4E), fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun TreatmentDialog(
+    title: String,
+    initialName: String = "",
+    initialDescription: String = "",
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Unit
+) {
+    var name by remember { mutableStateOf(initialName) }
+    var description by remember { mutableStateOf(initialDescription) }
+
+    // Función para capitalizar texto
+    fun capitalizeText(text: String): String {
+        return if (text.isNotBlank()) {
+            text.lowercase().replaceFirstChar { char -> char.uppercase() }
+        } else {
+            text
+        }
+    }
+
+    // DIALOG ARREGLADO - Agregamos propiedades para que no se corte
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false // Esto permite que el diálogo use el ancho completo
+        )
+    ) {
+        Card(
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(20.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp) // Padding alrededor del diálogo
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp), // Padding interno reducido
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Ícono grande hermoso
+                Box(
+                    modifier = Modifier
+                        .size(72.dp) // Reducido un poco
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                listOf(
+                                    Color(0xFFFF6B6B).copy(alpha = 0.2f),
+                                    Color(0xFFFF6B6B).copy(alpha = 0.05f)
+                                )
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        if (title.contains("Nuevo")) Icons.Default.LocalHospital else Icons.Default.Edit,
+                        contentDescription = null,
+                        tint = Color(0xFFFF6B6B),
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Título hermoso
+                Text(
+                    text = title,
+                    fontSize = 22.sp, // Reducido un poco
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF1A1A1A),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+
+                Text(
+                    text = if (title.contains("Nuevo")) "Crea un nuevo plan de tratamiento médico" else "Modifica la información del tratamiento",
+                    fontSize = 13.sp, // Reducido
+                    color = Color(0xFF666666),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp, bottom = 20.dp) // Reducido
+                )
+
+                // Campos con iconos hermosos
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = {
+                        name = capitalizeText(it)
+                    },
+                    label = { Text("Nombre del tratamiento") },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.LocalHospital,
+                            contentDescription = null,
+                            tint = Color(0xFFFF6B6B),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFFFF6B6B),
+                        focusedLabelColor = Color(0xFFFF6B6B),
+                        cursorColor = Color(0xFFFF6B6B),
+                        focusedLeadingIconColor = Color(0xFFFF6B6B)
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(14.dp)) // Reducido
+
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = {
+                        description = capitalizeText(it)
+                    },
+                    label = { Text("Descripción del tratamiento") },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.Description,
+                            contentDescription = null,
+                            tint = Color(0xFFFF6B6B),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFFFF6B6B),
+                        focusedLabelColor = Color(0xFFFF6B6B),
+                        cursorColor = Color(0xFFFF6B6B),
+                        focusedLeadingIconColor = Color(0xFFFF6B6B)
+                    ),
+                    maxLines = 3
+                )
+
+                Spacer(modifier = Modifier.height(24.dp)) // Reducido
+
+                // Botones hermosos - ARREGLADOS para no cortarse
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp) // Espaciado reducido
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp), // Altura reducida
+                        shape = RoundedCornerShape(23.dp), // Radio proporcional
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = Color(0xFF666666)
+                        ),
+                        border = ButtonDefaults.outlinedButtonBorder.copy(
+                            width = 1.5.dp
+                        )
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp) // Reducido
+                        )
+                        Spacer(modifier = Modifier.width(6.dp)) // Reducido
+                        Text("Cancelar", fontSize = 14.sp, fontWeight = FontWeight.Medium) // Reducido
+                    }
+
+                    Button(
+                        onClick = {
+                            if (name.isNotBlank() && description.isNotBlank()) {
+                                onSave(name, description)
+                            }
+                        },
+                        enabled = name.isNotBlank() && description.isNotBlank(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp), // Altura reducida
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFFF6B6B),
+                            disabledContainerColor = Color(0xFFFF6B6B).copy(alpha = 0.3f)
+                        ),
+                        shape = RoundedCornerShape(23.dp), // Radio proporcional
+                        elevation = ButtonDefaults.buttonElevation(
+                            defaultElevation = 6.dp,
+                            pressedElevation = 2.dp
+                        )
+                    ) {
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp) // Reducido
+                        )
+                        Spacer(modifier = Modifier.width(6.dp)) // Reducido
+                        Text("Guardar", fontSize = 14.sp, fontWeight = FontWeight.Bold) // Reducido
+                    }
+                }
+            }
+        }
     }
 }

@@ -25,15 +25,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pucetec.timeformed.R
+import com.pucetec.timeformed.viewmodel.UserViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(
-    onLogin: (name: String, email: String) -> Unit = { _, _ -> },
-    onGoToRegister: () -> Unit = {}
+    onLogin: (name: String, email: String) -> Unit,
+    onGoToRegister: () -> Unit,
+    userViewModel: UserViewModel // Agregamos el ViewModel para acceder a los errores
 ) {
-    // paleta local solo para esta pantalla
+    // Paleta local manteniendo tu diseño
     val brandPrimary = Color(0xFF10B59A)
     val brandPrimaryDark = Color(0xFF0EA07F)
     val onSurfaceFixed = Color(0xFF0F172A)
@@ -53,16 +55,46 @@ fun LoginScreen(
     MaterialTheme(colorScheme = localColors) {
         val focus = LocalFocusManager.current
         val scope = rememberCoroutineScope()
+        val snackbarHostState = remember { SnackbarHostState() }
 
+        // Estados del ViewModel
+        val vmError by userViewModel.error.collectAsState()
+        val currentUser by userViewModel.user.collectAsState()
+
+        // Estados locales del formulario
         var name by remember { mutableStateOf("") }
         var email by remember { mutableStateOf("") }
         var loading by remember { mutableStateOf(false) }
-        var error by remember { mutableStateOf<String?>(null) }
+        var showUserNotFoundDialog by remember { mutableStateOf(false) }
 
         val canSubmit = name.trim().isNotEmpty() &&
                 android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()
 
-        // colores fijos para inputs
+        // Observar errores del ViewModel y mostrar como Snackbar
+        LaunchedEffect(vmError) {
+            vmError?.let { errorMessage ->
+                if (errorMessage == "Usuario no encontrado") {
+                    showUserNotFoundDialog = true
+                } else {
+                    snackbarHostState.showSnackbar(
+                        message = errorMessage,
+                        duration = SnackbarDuration.Short
+                    )
+                }
+            }
+        }
+
+        // Observar login exitoso
+        LaunchedEffect(currentUser) {
+            currentUser?.let { user ->
+                snackbarHostState.showSnackbar(
+                    message = "¡Bienvenido ${user.name}!",
+                    duration = SnackbarDuration.Short
+                )
+            }
+        }
+
+        // Colores fijos para inputs (manteniendo tu estilo)
         val tfColors = TextFieldDefaults.colors(
             focusedTextColor = MaterialTheme.colorScheme.onSurface,
             unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -85,6 +117,7 @@ fun LoginScreen(
                     )
                 )
         ) {
+            // Efecto de fondo (manteniendo tu diseño)
             Box(
                 modifier = Modifier
                     .size(280.dp)
@@ -102,6 +135,7 @@ fun LoginScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                // Logo (manteniendo tu diseño)
                 Box(
                     modifier = Modifier
                         .size(100.dp)
@@ -119,6 +153,7 @@ fun LoginScreen(
 
                 Spacer(Modifier.height(20.dp))
 
+                // Títulos (manteniendo tu diseño)
                 Text("Bienvenido a", color = Color.White.copy(alpha = 0.9f), fontSize = 18.sp)
                 Text(
                     "TimeForMed",
@@ -135,6 +170,7 @@ fun LoginScreen(
 
                 Spacer(Modifier.height(24.dp))
 
+                // Card principal (manteniendo tu diseño)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -147,12 +183,10 @@ fun LoginScreen(
                             .padding(22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        // Campo de nombre
                         OutlinedTextField(
                             value = name,
-                            onValueChange = {
-                                name = it
-                                if (error != null) error = null
-                            },
+                            onValueChange = { name = it },
                             label = { Text("Nombre de usuario") },
                             leadingIcon = { Icon(Icons.Filled.Person, null) },
                             singleLine = true,
@@ -163,47 +197,38 @@ fun LoginScreen(
 
                         Spacer(Modifier.height(12.dp))
 
+                        // Campo de email
                         OutlinedTextField(
                             value = email,
-                            onValueChange = {
-                                email = it
-                                if (error != null) error = null
-                            },
+                            onValueChange = { email = it },
                             label = { Text("Correo electrónico") },
                             leadingIcon = { Icon(Icons.Filled.AlternateEmail, null) },
                             singleLine = true,
-                            // 👇 sin KeyboardOptions para evitar el error
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
                             colors = tfColors
                         )
 
-                        if (error != null) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = error ?: "",
-                                color = MaterialTheme.colorScheme.error,
-                                fontSize = 12.sp,
-                                textAlign = TextAlign.Start,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-
                         Spacer(Modifier.height(16.dp))
 
+                        // Botón de iniciar sesión
                         Button(
                             onClick = {
                                 focus.clearFocus()
                                 if (!canSubmit) {
-                                    error = "Revisa tu nombre y correo."
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            message = "Revisa tu nombre y correo",
+                                            duration = SnackbarDuration.Short
+                                        )
+                                    }
                                     return@Button
                                 }
+
                                 loading = true
                                 scope.launch {
                                     try {
                                         onLogin(name.trim(), email.trim())
-                                    } catch (e: Exception) {
-                                        error = e.message ?: "Error al iniciar sesión"
                                     } finally {
                                         delay(300)
                                         loading = false
@@ -233,6 +258,7 @@ fun LoginScreen(
 
                         Spacer(Modifier.height(10.dp))
 
+                        // Link a registro
                         Text(
                             text = "¿No tienes cuenta? Regístrate aquí",
                             color = brandPrimaryDark,
@@ -246,6 +272,105 @@ fun LoginScreen(
                     }
                 }
             }
+
+            // SnackbarHost para notificaciones en la parte inferior
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(16.dp)
+            ) {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    snackbar = { data ->
+                        Snackbar(
+                            snackbarData = data,
+                            shape = RoundedCornerShape(12.dp),
+                            containerColor = if (data.visuals.message.contains("Bienvenido")) {
+                                Color(0xFF10B59A) // Verde para éxito
+                            } else {
+                                Color(0xFFFF4444) // Rojo para errores
+                            },
+                            contentColor = Color.White,
+                            actionColor = Color.White
+                        )
+                    }
+                )
+            }
+        }
+
+        // Dialog para usuario no encontrado
+        if (showUserNotFoundDialog) {
+            AlertDialog(
+                onDismissRequest = { showUserNotFoundDialog = false },
+                icon = {
+                    Icon(
+                        Icons.Default.Person,
+                        contentDescription = null,
+                        tint = brandPrimary,
+                        modifier = Modifier.size(48.dp)
+                    )
+                },
+                title = {
+                    Text(
+                        "Usuario no encontrado",
+                        textAlign = TextAlign.Center,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Column {
+                        Text(
+                            "No encontramos una cuenta con estos datos:",
+                            textAlign = TextAlign.Center,
+                            color = Color(0xFF666666)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "• $name",
+                            textAlign = TextAlign.Center,
+                            fontWeight = FontWeight.Medium,
+                            color = brandPrimary
+                        )
+                        Text(
+                            "• $email",
+                            textAlign = TextAlign.Center,
+                            fontWeight = FontWeight.Medium,
+                            color = brandPrimary
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            "¿Te gustaría crear una cuenta nueva?",
+                            textAlign = TextAlign.Center,
+                            color = Color(0xFF666666)
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showUserNotFoundDialog = false
+                            onGoToRegister()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = brandPrimary
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Crear Cuenta")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showUserNotFoundDialog = false },
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = Color(0xFF666666)
+                        )
+                    ) {
+                        Text("Intentar de nuevo")
+                    }
+                },
+                shape = RoundedCornerShape(20.dp)
+            )
         }
     }
 }

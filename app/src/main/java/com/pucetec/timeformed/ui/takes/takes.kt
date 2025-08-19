@@ -2,30 +2,25 @@
 
 package com.pucetec.timeformed.ui.takes
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.Snooze
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -33,6 +28,7 @@ import com.pucetec.timeformed.model.domain.Take
 import com.pucetec.timeformed.viewmodel.TakeViewModel
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 @Composable
 fun TakesScreen(
@@ -40,60 +36,48 @@ fun TakesScreen(
     viewModel: TakeViewModel,
     navController: NavController
 ) {
-    // Paleta de colores
-    val brandPrimary = Color(0xFF10B59A)
-    val brandPrimaryDark = Color(0xFF0EA07F)
-    val onSurfaceFixed = Color(0xFF0F172A)
-    val warningColor = Color(0xFFFF9800)
-    val successColor = Color(0xFF4CAF50)
-
-    val localColors = lightColorScheme(
-        primary = brandPrimary,
-        onPrimary = Color.White,
-        secondary = brandPrimaryDark,
-        onSecondary = Color.White,
-        background = Color.White,
-        onBackground = onSurfaceFixed,
-        surface = Color.White,
-        onSurface = onSurfaceFixed,
-        outline = Color(0xFFCBD5E1)
-    )
+    // 🎨 PALETA ELEGANTE Y SUAVE
+    val softGreen = Color(0xFF34D399)      // Verde suave elegante
+    val lightTeal = Color(0xFF5EEAD4)       // Teal claro
+    val softBlue = Color(0xFF93C5FD)        // Azul suave
+    val gentleGray = Color(0xFF6B7280)      // Gris gentil
+    val warmBeige = Color(0xFFFAF9F7)       // Beige cálido
+    val softOrange = Color(0xFFFB923C)      // Naranja suave
+    val mutedPurple = Color(0xFFA78BFA)     // Púrpura suave
+    val paleGreen = Color(0xFFBBF7D0)       // Verde muy claro
 
     // Estados del ViewModel
     val todayTakes by viewModel.todayTakes.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
 
-    // 🆕 Estados para el diálogo
+    // Estados para el diálogo
     var showPostponeDialog by remember { mutableStateOf(false) }
     var takeToPostpone by remember { mutableStateOf<Take?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
-    // 🔧 ORGANIZAR TAKES POR SECCIONES - FILTROS CORREGIDOS
+    // Organizar takes por secciones - LÓGICA CORREGIDA
     val now = LocalDateTime.now()
     val todayStart = now.toLocalDate().atStartOfDay()
     val todayEnd = todayStart.plusDays(1)
     val tomorrowEnd = todayEnd.plusDays(1)
 
-    // 🔧 PENDIENTES HOY: Incluye tomas de hoy + tomas pasadas no tomadas
     val pendientesHoy = todayTakes.filter {
         !it.wasTaken && (
-                // Tomas programadas para hoy
                 (it.scheduledDateTime >= todayStart && it.scheduledDateTime < todayEnd) ||
-                        // Tomas de mañana que también son válidas para mostrar hoy
                         (it.scheduledDateTime >= todayEnd && it.scheduledDateTime < tomorrowEnd)
                 )
     }.sortedBy { it.scheduledDateTime }
 
-    // 🔧 COMPLETADAS HOY: Solo las marcadas como tomadas hoy
+// 🔥 CAMBIO: Usar takenDateTime para las completadas
     val completadasHoy = todayTakes.filter {
-        it.wasTaken &&
-                it.scheduledDateTime >= todayStart &&
-                it.scheduledDateTime < todayEnd
-    }.sortedBy { it.scheduledDateTime }
+        it.wasTaken && it.takenDateTime != null &&
+                it.takenDateTime!! >= todayStart &&
+                it.takenDateTime!! < todayEnd
+    }.sortedBy { it.takenDateTime }
 
-    // 🔧 MAÑANA: Tomas de días futuros (después de mañana)
     val manana = todayTakes.filter {
         !it.wasTaken &&
                 it.scheduledDateTime >= tomorrowEnd
@@ -105,413 +89,518 @@ fun TakesScreen(
         viewModel.loadTodayTakesByUser(userId)
     }
 
-    // 🔧 FORZAR RECOMPOSICIÓN cuando cambian las tomas
-    LaunchedEffect(todayTakes.size) {
-        // Esto fuerza que la UI se actualice cuando cambia el número de tomas
-    }
-
     // Mostrar errores
     LaunchedEffect(error) {
         error?.let {
-            snackbarHostState.showSnackbar(it)
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar(it)
+            }
             viewModel.clearError()
         }
     }
 
-    MaterialTheme(colorScheme = localColors) {
-        Scaffold(
-            snackbarHost = { SnackbarHost(snackbarHostState) }
-        ) { padding ->
-            Box(Modifier.fillMaxSize()) {
-                Column(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(warmBeige)
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // 🌟 HEADER ELEGANTE SIN BÚSQUEDA
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(100.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                softGreen.copy(alpha = 0.9f),
+                                lightTeal.copy(alpha = 0.8f),
+                                softBlue.copy(alpha = 0.7f)
+                            )
+                        )
+                    )
+            ) {
+                // Efectos decorativos suaves
+                Box(
+                    modifier = Modifier
+                        .size(80.dp)
+                        .align(Alignment.TopEnd)
+                        .offset(x = 15.dp, y = (-10).dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.15f))
+                )
+
+                Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding)
+                        .padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Header con degradado - 🔧 ALINEACIÓN CORREGIDA
+                    // Botón de regreso elegante
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(160.dp) // 🔧 Más alto para mejor espaciado
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF12C2B1), brandPrimaryDark)
-                                )
-                            )
-                            .padding(horizontal = 20.dp, vertical = 24.dp) // 🔧 Más padding vertical
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.2f))
+                            .clickable { navController.popBackStack() },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            verticalArrangement = Arrangement.SpaceBetween, // 🔧 Distribuir espacio
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                IconButton(
-                                    onClick = { navController.popBackStack() },
-                                    modifier = Modifier
-                                        .size(40.dp) // 🔧 Botón más grande
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.2f))
-                                ) {
-                                    Icon(
-                                        Icons.Default.ArrowBack,
-                                        contentDescription = "Volver",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(24.dp) // 🔧 Ícono más grande
-                                    )
-                                }
-
-                                Spacer(Modifier.width(16.dp)) // 🔧 Más espacio
-
-                                Text(
-                                    text = "Mis Tomas de Hoy",
-                                    style = MaterialTheme.typography.headlineMedium.copy( // 🔧 Texto más grande
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                )
-                            }
-
-                            Text(
-                                text = "Revisa y marca tus medicamentos como tomados",
-                                style = MaterialTheme.typography.bodyLarge.copy( // 🔧 Subtítulo más grande
-                                    color = Color.White.copy(alpha = 0.9f)
-                                ),
-                                modifier = Modifier.padding(start = 56.dp) // 🔧 Alineado con el título
-                            )
-                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Volver",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
 
-                    // Contenido organizado por secciones
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp)
-                            .offset(y = (-20).dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Spacer(modifier = Modifier.width(16.dp))
+
+                    // Título con icono elegante
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        if (isLoading) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(32.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(color = brandPrimary)
-                            }
-                        } else if (pendientesHoy.isEmpty() && completadasHoy.isEmpty() && manana.isEmpty()) {
-                            EmptyTakesState(brandPrimary)
-                        } else {
-                            LazyColumn(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                // Sección: Próximas pendientes
-                                if (pendientesHoy.isNotEmpty()) {
-                                    item {
-                                        SectionHeader(
-                                            title = "🔥 Próximas Pendientes",
-                                            subtitle = "${pendientesHoy.size} medicamento${if(pendientesHoy.size != 1) "s" else ""} por tomar",
-                                            color = brandPrimary
-                                        )
-                                    }
-                                    items(pendientesHoy) { take ->
-                                        TakeCard(
-                                            take = take,
-                                            isPending = true,
-                                            brandPrimary = brandPrimary,
-                                            warningColor = warningColor,
-                                            onMarkAsTaken = { viewModel.markTakeAsTaken(take) },
-                                            onPostpone = {
-                                                takeToPostpone = take
-                                                showPostponeDialog = true
-                                            }
-                                        )
-                                    }
-
-                                    item { Spacer(modifier = Modifier.height(8.dp)) }
-                                }
-
-                                // Sección: Completadas hoy
-                                if (completadasHoy.isNotEmpty()) {
-                                    item {
-                                        SectionHeader(
-                                            title = "✅ Completadas Hoy",
-                                            subtitle = "${completadasHoy.size} medicamento${if(completadasHoy.size != 1) "s" else ""} tomado${if(completadasHoy.size != 1) "s" else ""}",
-                                            color = successColor
-                                        )
-                                    }
-                                    items(completadasHoy) { take ->
-                                        TakeCard(
-                                            take = take,
-                                            isPending = false,
-                                            brandPrimary = brandPrimary,
-                                            warningColor = warningColor,
-                                            onMarkAsTaken = { },
-                                            onPostpone = { }
-                                        )
-                                    }
-
-                                    item { Spacer(modifier = Modifier.height(8.dp)) }
-                                }
-
-                                // Sección: Mañana (preview)
-                                if (manana.isNotEmpty()) {
-                                    item {
-                                        SectionHeader(
-                                            title = "⏰ Días Siguientes",
-                                            subtitle = "Próximas ${manana.size} tomas",
-                                            color = Color(0xFF6B7280)
-                                        )
-                                    }
-                                    items(manana) { take ->
-                                        TakeCard(
-                                            take = take,
-                                            isPending = false,
-                                            isPreview = true,
-                                            brandPrimary = brandPrimary,
-                                            warningColor = warningColor,
-                                            onMarkAsTaken = { },
-                                            onPostpone = { }
-                                        )
-                                    }
-                                }
-                            }
+                        Icon(
+                            Icons.Outlined.Schedule,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Mis Tomas",
+                                color = Color.White,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Cuida tu salud con constancia",
+                                color = Color.White.copy(alpha = 0.9f),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     }
                 }
+            }
 
-                // Loading overlay
-                if (isLoading) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.06f)),
-                        contentAlignment = Alignment.Center
+            // 📱 CONTENIDO PRINCIPAL
+            if (isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        CircularProgressIndicator(color = brandPrimary)
+                        CircularProgressIndicator(
+                            color = softGreen,
+                            modifier = Modifier.size(32.dp),
+                            strokeWidth = 3.dp
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            "Cargando tus medicamentos...",
+                            color = gentleGray,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            } else if (todayTakes.isEmpty()) {
+                ElegantEmptyState(softGreen)
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(vertical = 20.dp)
+                ) {
+                    // 🎯 SECCIÓN: PENDIENTES HOY
+                    if (pendientesHoy.isNotEmpty()) {
+                        item {
+                            ElegantSectionHeader(
+                                icon = Icons.Outlined.AccessTime,
+                                title = "Pendientes Hoy",
+                                subtitle = "${pendientesHoy.size} medicamento${if(pendientesHoy.size != 1) "s" else ""} por tomar",
+                                color = softOrange,
+                                bgColor = softOrange.copy(alpha = 0.1f)
+                            )
+                        }
+                        items(pendientesHoy) { take ->
+                            ElegantTakeCard(
+                                take = take,
+                                isPending = true,
+                                primaryColor = softGreen,
+                                warningColor = softOrange,
+                                onMarkAsTaken = { viewModel.markTakeAsTaken(take) },
+                                onPostpone = {
+                                    takeToPostpone = take
+                                    showPostponeDialog = true
+                                }
+                            )
+                        }
+                    }
+
+                    // ✨ SECCIÓN: COMPLETADAS HOY
+                    if (completadasHoy.isNotEmpty()) {
+                        item {
+                            ElegantSectionHeader(
+                                icon = Icons.Outlined.CheckCircle,
+                                title = "Completadas Hoy",
+                                subtitle = "${completadasHoy.size} medicamento${if(completadasHoy.size != 1) "s" else ""} tomado${if(completadasHoy.size != 1) "s" else ""}",
+                                color = softGreen,
+                                bgColor = paleGreen
+                            )
+                        }
+                        items(completadasHoy) { take ->
+                            ElegantTakeCard(
+                                take = take,
+                                isPending = false,
+                                primaryColor = softGreen,
+                                warningColor = softOrange,
+                                onMarkAsTaken = { },
+                                onPostpone = { }
+                            )
+                        }
+                    }
+
+                    // 🔮 SECCIÓN: PRÓXIMAS
+                    if (manana.isNotEmpty()) {
+                        item {
+                            ElegantSectionHeader(
+                                icon = Icons.Outlined.CalendarToday,
+                                title = "Próximas Tomas",
+                                subtitle = "Siguientes ${manana.size} medicamentos",
+                                color = mutedPurple,
+                                bgColor = mutedPurple.copy(alpha = 0.1f)
+                            )
+                        }
+                        items(manana) { take ->
+                            ElegantTakeCard(
+                                take = take,
+                                isPending = false,
+                                isPreview = true,
+                                primaryColor = softGreen,
+                                warningColor = softOrange,
+                                onMarkAsTaken = { },
+                                onPostpone = { }
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // 🆕 Diálogo de confirmación MEJORADO
-        takeToPostpone?.let { take ->
-            PostponeConfirmationDialog(
-                take = take,
-                isVisible = showPostponeDialog,
-                onConfirm = { minutes ->
-                    viewModel.postponeTake(take, minutes)
-                },
-                onDismiss = {
-                    showPostponeDialog = false
-                    takeToPostpone = null
+        // Snackbar elegante
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
+        ) {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                snackbar = { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = gentleGray,
+                        contentColor = Color.White
+                    )
                 }
+            )
+        }
+    }
+
+    // 💬 DIÁLOGO DE POSPONER ELEGANTE
+    takeToPostpone?.let { take ->
+        ElegantPostponeDialog(
+            take = take,
+            isVisible = showPostponeDialog,
+            onConfirm = { minutes ->
+                viewModel.postponeTake(take, minutes)
+            },
+            onDismiss = {
+                showPostponeDialog = false
+                takeToPostpone = null
+            },
+            primaryColor = softGreen,
+            accentColor = softOrange
+        )
+    }
+}
+
+@Composable
+private fun ElegantSectionHeader(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    color: Color,
+    bgColor: Color
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(bgColor)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(color.copy(alpha = 0.2f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = color
+            )
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = color.copy(alpha = 0.8f),
+                fontWeight = FontWeight.Medium
             )
         }
     }
 }
 
 @Composable
-private fun SectionHeader(
-    title: String,
-    subtitle: String,
-    color: Color
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp, horizontal = 4.dp)
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.Bold,
-                color = color
-            )
-        )
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall.copy(
-                color = color.copy(alpha = 0.7f)
-            )
-        )
-    }
-}
-
-@Composable
-private fun TakeCard(
+private fun ElegantTakeCard(
     take: Take,
     isPending: Boolean,
     isPreview: Boolean = false,
-    brandPrimary: Color,
+    primaryColor: Color,
     warningColor: Color,
     onMarkAsTaken: () -> Unit,
     onPostpone: () -> Unit
 ) {
     val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
     val dateFormatter = DateTimeFormatter.ofPattern("dd/MM")
+    val gentleGray = Color(0xFF6B7280)
+    val lightGray = Color(0xFFF9FAFB)
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = when {
-                take.wasTaken -> Color(0xFFF0F9F0)
-                isPreview -> Color(0xFFF8F9FA)
-                else -> Color.White
-            }
-        ),
-        elevation = CardDefaults.cardElevation(if (isPreview) 2.dp else 4.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 4.dp,
+                shape = RoundedCornerShape(20.dp),
+                ambientColor = Color.Black.copy(alpha = 0.05f),
+                spotColor = Color.Black.copy(alpha = 0.05f)
+            ),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(0.dp),
+        shape = RoundedCornerShape(20.dp)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp)
         ) {
+            // Header elegante
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Icono de estado
+                // Icono circular elegante
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(56.dp)
+                        .clip(CircleShape)
                         .background(
                             when {
-                                take.wasTaken -> Brush.verticalGradient(listOf(Color(0xFF4CAF50), Color(0xFF388E3C)))
-                                isPreview -> Brush.verticalGradient(listOf(Color(0xFF9E9E9E), Color(0xFF757575)))
-                                else -> Brush.verticalGradient(listOf(brandPrimary, Color(0xFF0EA07F)))
+                                take.wasTaken -> primaryColor.copy(alpha = 0.15f)
+                                isPreview -> gentleGray.copy(alpha = 0.1f)
+                                else -> warningColor.copy(alpha = 0.15f)
                             }
                         ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = when {
-                            take.wasTaken -> Icons.Default.CheckCircle
-                            isPreview -> Icons.Default.AccessTime
-                            else -> Icons.Default.Schedule
+                        when {
+                            take.wasTaken -> Icons.Outlined.CheckCircle
+                            isPreview -> Icons.Outlined.Schedule
+                            else -> Icons.Outlined.Medication
                         },
                         contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
+                        tint = when {
+                            take.wasTaken -> primaryColor
+                            isPreview -> gentleGray
+                            else -> warningColor
+                        },
+                        modifier = Modifier.size(28.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(16.dp))
 
-                // Información del medicamento
+                // Info del medicamento
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "${take.medicamentName} - ${take.dose}",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            color = if (isPreview) Color(0xFF6B7280) else MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = take.medicamentName,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1F2937)
                     )
-
-                    val scheduleText = if (isPreview) {
-                        "${take.scheduledDateTime.format(dateFormatter)} ${take.scheduledDateTime.format(timeFormatter)}"
-                    } else {
-                        "Programado: ${take.scheduledDateTime.format(timeFormatter)}"
-                    }
-
                     Text(
-                        text = scheduleText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        text = take.dose,
+                        fontSize = 14.sp,
+                        color = primaryColor,
+                        fontWeight = FontWeight.Medium
                     )
 
-                    if (take.wasTaken && take.takenDateTime != null) {
-                        Text(
-                            text = "✅ Tomado: ${take.takenDateTime.format(timeFormatter)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF4CAF50),
-                            fontWeight = FontWeight.Medium
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    // Chip de hora elegante
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(lightGray)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Outlined.AccessTime,
+                                contentDescription = null,
+                                tint = gentleGray,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isPreview) {
+                                    "${take.scheduledDateTime.format(dateFormatter)} • ${take.scheduledDateTime.format(timeFormatter)}"
+                                } else {
+                                    take.scheduledDateTime.format(timeFormatter)
+                                },
+                                fontSize = 11.sp,
+                                color = gentleGray,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                // Estado visual
+                if (take.wasTaken) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(primaryColor.copy(alpha = 0.1f))
+                            .padding(8.dp)
+                    ) {
+                        Icon(
+                            Icons.Outlined.CheckCircle,
+                            contentDescription = null,
+                            tint = primaryColor,
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
             }
 
-            // Botones de acción (solo para pendientes de hoy)
+            // Botones elegantes SOLO para pendientes
             if (isPending && !take.wasTaken && !isPreview) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Botón Posponer
+                    // Botón Posponer elegante
                     OutlinedButton(
                         onClick = onPostpone,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = warningColor
                         ),
-                        border = BorderStroke(1.dp, warningColor),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        border = BorderStroke(1.dp, warningColor.copy(alpha = 0.3f)),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(vertical = 12.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Snooze,
+                            Icons.Outlined.Schedule,
                             contentDescription = null,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             "Posponer",
                             fontSize = 13.sp,
-                            maxLines = 1
+                            fontWeight = FontWeight.Medium
                         )
                     }
 
-                    // Botón Marcar como tomado
+                    // Botón Tomado elegante
                     Button(
                         onClick = onMarkAsTaken,
-                        modifier = Modifier.weight(1.2f),
+                        modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = brandPrimary,
-                            contentColor = Color.White
+                            containerColor = primaryColor.copy(alpha = 0.9f)
                         ),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(vertical = 12.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.CheckCircle,
+                            Icons.Outlined.CheckCircle,
                             contentDescription = null,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             "Tomado",
                             fontSize = 13.sp,
-                            maxLines = 1,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
             }
 
-            // Estado visual para completadas
-            if (take.wasTaken && !isPreview) {
-                Spacer(modifier = Modifier.height(8.dp))
+            // Info de cuándo se tomó - elegante
+            if (take.wasTaken && take.takenDateTime != null && !isPreview) {
+                Spacer(modifier = Modifier.height(12.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFE8F5E8))
-                        .padding(vertical = 4.dp),
-                    contentAlignment = Alignment.Center
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(primaryColor.copy(alpha = 0.1f))
+                        .padding(12.dp)
                 ) {
-                    Text(
-                        text = "✅ Completado",
-                        color = Color(0xFF4CAF50),
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 12.sp
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Outlined.CheckCircle,
+                            contentDescription = null,
+                            tint = primaryColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            "Tomado a las ${take.takenDateTime.format(timeFormatter)}",
+                            fontSize = 12.sp,
+                            color = primaryColor,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             }
         }
@@ -519,118 +608,162 @@ private fun TakeCard(
 }
 
 @Composable
-private fun EmptyTakesState(brandPrimary: Color) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FFFE)),
-        elevation = CardDefaults.cardElevation(4.dp)
+private fun ElegantEmptyState(primaryColor: Color) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(40.dp),
+        contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Icono elegante con gradiente suave
             Box(
                 modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(brandPrimary.copy(alpha = 0.15f)),
+                    .size(100.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(
+                                primaryColor.copy(alpha = 0.15f),
+                                primaryColor.copy(alpha = 0.05f)
+                            )
+                        )
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Schedule,
+                    imageVector = Icons.Outlined.TaskAlt,
                     contentDescription = null,
-                    modifier = Modifier.size(32.dp),
-                    tint = brandPrimary
+                    modifier = Modifier.size(40.dp),
+                    tint = primaryColor
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "No tienes tomas para hoy",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                text = "¡Todo al día!",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF1F2937),
                 textAlign = TextAlign.Center
             )
 
+            Spacer(modifier = Modifier.height(8.dp))
+
             Text(
-                text = "Agrega medicamentos a tus tratamientos para ver las tomas aquí",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                textAlign = TextAlign.Center
+                text = "No tienes medicamentos pendientes por ahora.\nSigue así manteniendo tu salud al día.",
+                fontSize = 15.sp,
+                color = Color(0xFF6B7280),
+                textAlign = TextAlign.Center,
+                lineHeight = 22.sp
             )
         }
     }
 }
 
 @Composable
-fun PostponeConfirmationDialog(
+fun ElegantPostponeDialog(
     take: Take,
     isVisible: Boolean,
     onConfirm: (Int) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    primaryColor: Color,
+    accentColor: Color
 ) {
     if (isVisible) {
         AlertDialog(
             onDismissRequest = onDismiss,
+            icon = {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(accentColor.copy(alpha = 0.1f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Outlined.Schedule,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            },
             title = {
                 Text(
-                    text = "⏰ Posponer medicamento",
+                    text = "Posponer medicamento",
                     fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color(0xFF10B59A)
+                    fontSize = 18.sp,
+                    color = Color(0xFF1F2937),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
                 )
             },
             text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                Column {
                     Text(
-                        text = "¿Cuánto tiempo quieres posponer?",
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center
+                        text = "¿Por cuánto tiempo quieres posponerlo?",
+                        fontSize = 14.sp,
+                        color = Color(0xFF6B7280),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
+                    // Info del medicamento elegante
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
-                            containerColor = Color(0xFFF0F9FF)
+                            containerColor = Color(0xFFF9FAFB)
                         ),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(16.dp),
+                        elevation = CardDefaults.cardElevation(0.dp)
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier.padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "💊 ${take.medicamentName}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF10B59A)
-                            )
-                            Text(
-                                text = "Programado: ${take.scheduledDateTime.format(DateTimeFormatter.ofPattern("HH:mm"))}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(primaryColor.copy(alpha = 0.1f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Medication,
+                                    contentDescription = null,
+                                    tint = primaryColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = take.medicamentName,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF1F2937)
+                                )
+                                Text(
+                                    text = "${take.dose} • ${take.scheduledDateTime.format(DateTimeFormatter.ofPattern("HH:mm"))}",
+                                    fontSize = 13.sp,
+                                    color = Color(0xFF6B7280)
+                                )
+                            }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                    // Botones de opciones
+                    // Opciones elegantes
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Botón 15 minutos
+                        // 15 minutos
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -639,9 +772,10 @@ fun PostponeConfirmationDialog(
                                     onDismiss()
                                 },
                             colors = CardDefaults.cardColors(
-                                containerColor = Color(0xFF10B59A)
+                                containerColor = accentColor.copy(alpha = 0.9f)
                             ),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(14.dp),
+                            elevation = CardDefaults.cardElevation(2.dp)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -650,33 +784,31 @@ fun PostponeConfirmationDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        imageVector = Icons.Default.Snooze,
+                                        Icons.Outlined.Schedule,
                                         contentDescription = null,
                                         tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         "15 minutos",
                                         color = Color.White,
-                                        fontWeight = FontWeight.SemiBold,
-                                        style = MaterialTheme.typography.bodyLarge
+                                        fontWeight = FontWeight.Medium
                                     )
                                 }
                                 Text(
                                     text = take.scheduledDateTime.plusMinutes(15)
                                         .format(DateTimeFormatter.ofPattern("HH:mm")),
                                     color = Color.White.copy(alpha = 0.9f),
-                                    style = MaterialTheme.typography.bodyMedium
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         }
 
-                        // Botón 30 minutos
+                        // 30 minutos
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -687,8 +819,9 @@ fun PostponeConfirmationDialog(
                             colors = CardDefaults.cardColors(
                                 containerColor = Color.White
                             ),
-                            border = BorderStroke(2.dp, Color(0xFF10B59A)),
-                            shape = RoundedCornerShape(12.dp)
+                            border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.3f)),
+                            shape = RoundedCornerShape(14.dp),
+                            elevation = CardDefaults.cardElevation(1.dp)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -697,37 +830,33 @@ fun PostponeConfirmationDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        imageVector = Icons.Default.Schedule,
+                                        Icons.Outlined.Schedule,
                                         contentDescription = null,
-                                        tint = Color(0xFF10B59A),
-                                        modifier = Modifier.size(20.dp)
+                                        tint = accentColor,
+                                        modifier = Modifier.size(16.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         "30 minutos",
-                                        color = Color(0xFF10B59A),
-                                        fontWeight = FontWeight.SemiBold,
-                                        style = MaterialTheme.typography.bodyLarge
+                                        color = accentColor,
+                                        fontWeight = FontWeight.Medium
                                     )
                                 }
                                 Text(
                                     text = take.scheduledDateTime.plusMinutes(30)
                                         .format(DateTimeFormatter.ofPattern("HH:mm")),
-                                    color = Color(0xFF10B59A).copy(alpha = 0.8f),
-                                    style = MaterialTheme.typography.bodyMedium
+                                    color = accentColor.copy(alpha = 0.8f),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         }
                     }
                 }
             },
-            confirmButton = {
-                // Sin botón confirm, usamos los cards
-            },
+            confirmButton = {},
             dismissButton = {
                 TextButton(
                     onClick = onDismiss,
@@ -735,11 +864,10 @@ fun PostponeConfirmationDialog(
                         contentColor = Color(0xFF6B7280)
                     )
                 ) {
-                    Text("Cancelar")
+                    Text("Cancelar", fontWeight = FontWeight.Medium)
                 }
             },
-            shape = RoundedCornerShape(16.dp),
-            containerColor = Color.White
+            shape = RoundedCornerShape(20.dp)
         )
     }
 }

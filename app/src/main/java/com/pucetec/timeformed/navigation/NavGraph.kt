@@ -6,6 +6,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -51,7 +52,7 @@ fun NavGraph(
 
     NavHost(navController = navController, startDestination = Routes.LOGIN) {
 
-        // 🔐 LOGIN
+        // 🔐 LOGIN - USANDO TU VIEWMODEL ORIGINAL + NOTIFICACIONES BONITAS
         composable(Routes.LOGIN) {
             LoginScreen(
                 onLogin = { name, email ->
@@ -61,7 +62,8 @@ fun NavGraph(
                         }
                     }
                 },
-                onGoToRegister = { navController.navigate(Routes.REGISTER) }
+                onGoToRegister = { navController.navigate(Routes.REGISTER) },
+                userViewModel = userViewModel // Pasamos el ViewModel para observar errores
             )
         }
 
@@ -82,7 +84,12 @@ fun NavGraph(
 
             val user = currentUser
             if (user == null) {
-                Box(Modifier.fillMaxSize()) { CircularProgressIndicator() }
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
             } else {
                 MedsScreen(
                     navController = navController,
@@ -121,7 +128,12 @@ fun NavGraph(
 
             val user = currentUser
             if (user == null) {
-                Box(modifier = Modifier.fillMaxSize()) { CircularProgressIndicator() }
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
             } else {
                 TreatmentMedsScreen(
                     treatmentId = treatmentId,
@@ -141,7 +153,12 @@ fun NavGraph(
 
             val user = currentUser
             if (user == null) {
-                Box(modifier = Modifier.fillMaxSize()) { CircularProgressIndicator() }
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
             } else {
                 TakesScreen(
                     userId = user.id,
